@@ -3,15 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Whispers Before the Silence: Shadows Over Blackthorn Manor</title>
+    <meta name="description" content="Whispers Before the Silence: Shadows Over Blackthorn Manor — A gothic murder mystery by Āthariq Games.">
+    <meta name="theme-color" content="#0d0d10">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <title>Whispers Before the Silence: Shadows Over Blackthorn Manor — Āthariq Games</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body class="title-active">
+    <nav class="athariq-bar" aria-label="Āthariq Games navigation">
+        <a href="/" class="athariq-bar__back">← Athariq</a>
+        <span class="athariq-bar__title">Blackthorn Manor</span>
+        <button type="button" id="athariq-mute-btn" class="athariq-bar__mute" aria-pressed="false" aria-label="Mute audio">🔊 Audio</button>
+    </nav>
     <div id="app">
         <div id="title-screen" role="dialog" aria-labelledby="title-series" aria-modal="true">
             <div class="title-screen-inner">
                 <h1 id="title-series" class="title-series">Whispers Before the Silence</h1>
                 <p id="title-episode" class="title-episode">Shadows Over Blackthorn Manor</p>
+                <p class="title-premise">Charles Blackthorn is dead. Search the manor, question the household, and expose the killer before <strong>Time</strong> runs out or <strong>Suspicion</strong> turns the house against you. Every new case randomizes the culprit.</p>
                 <div class="title-actions">
                     <button type="button" id="title-begin-btn" class="title-btn title-btn-primary">Begin Investigation</button>
                     <button type="button" id="title-continue-btn" class="title-btn title-btn-secondary hidden">Continue</button>
@@ -65,7 +74,7 @@
             </div>
             <div class="bottom-menu">
                 <button type="button" id="bottom-menu-toggle" class="bottom-menu-toggle" aria-expanded="false" aria-controls="bottom-menu-panel" aria-haspopup="true">
-                    Menu
+                    Menu <span id="menu-clue-badge" class="menu-clue-badge" hidden>0</span>
                 </button>
                 <div id="bottom-menu-panel" class="bottom-menu-panel" hidden role="menu">
                     <button type="button" class="bottom-menu-item" role="menuitem" data-panel="journal">Journal</button>
@@ -82,6 +91,17 @@
             </div>
         </div>
         
+        <div id="overwrite-modal" class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="overwrite-title" hidden>
+            <div class="confirm-modal__card">
+                <h2 id="overwrite-title" class="confirm-modal__title">Start a new investigation?</h2>
+                <p class="confirm-modal__text">You have an active case saved at Blackthorn Manor. Starting a new investigation will replace your current save.</p>
+                <div class="confirm-modal__actions">
+                    <button type="button" id="overwrite-cancel" class="title-btn title-btn-secondary">Keep Save</button>
+                    <button type="button" id="overwrite-confirm" class="title-btn title-btn-primary">Start Fresh</button>
+                </div>
+            </div>
+        </div>
+
         <div id="modal-overlay" class="hidden">
             <div id="modal-content">
                 <div id="modal-text"></div>

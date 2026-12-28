@@ -1,18 +1,19 @@
 /**
  * Media Support System
- *
- * Handles images and mystery background music.
- * - Soft looping track during play
- * - Speeds up when time is low
- * - Muteable via settings; starts after first user gesture
+ * Handles base-aware images, compressed mystery background music, shared athariq_audio_prefs,
+ * and zero-dependency Web Audio SFX (eliminating missing /assets/sounds/* 404s).
  */
 
-/**
- * Image registry
- * Maps image IDs to paths in public folder
- */
+const PREFS_KEY = 'athariq_audio_prefs';
+
+export function assetUrl(path) {
+    if (!path) return '';
+    if (/^(https?:|data:|blob:)/.test(path)) return path;
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '/');
+    return base + path.replace(/^\/+/, '');
+}
+
 export const IMAGE_REGISTRY = {
-    // Room images
     'room_grandHall': '/Grand Hall (Opening Scene).jpg',
     'room_study': '/The Study (Crime Scene).jpg',
     'room_kitchen': '/Kitchen (Poison Narrative Friendly).jpg',
@@ -23,20 +24,14 @@ export const IMAGE_REGISTRY = {
     'room_garden': '/Garden_Tool Shed (Blunt Force Narrative).jpg',
     'room_gardenShed': '/Garden_Tool Shed (Blunt Force Narrative).jpg',
     'room_medicalRoom': '/Medical Room (Doctor Narrative).jpg',
-    
-    // Character portraits - Eleanor with emotional states
     'portrait_eleanor': '/Eleanor Blackthorn (The Wife).jpg',
     'portrait_eleanor_calm': '/Eleanor Blackthorn (The Wife) Calm but guarded.jpg',
     'portrait_eleanor_defensive': '/Eleanor Blackthorn (The Wife) cold and defensive.jpg',
     'portrait_eleanor_shaken': '/Eleanor Blackthorn (The Wife) emotionally shaken.jpg',
-    
-    // Character portraits - Other characters
     'portrait_victor': '/Victor Hale (Business Associate).jpg',
     'portrait_thomas': '/Thomas Reed (Gardener  Cleaner).jpg',
     'portrait_doctor': '/Dr. Adrian Whitlock (Doctor).jpg',
     'portrait_lydia': '/Lydia Crane.jpg',
-    
-    // Evidence/Weapons
     'evidence_letterOpener': '/letter_opener.jpg',
     'evidence_firePoker': '/fireplace_poker.jpg',
     'evidence_poisonVial': '/poison_vial.jpg',
@@ -47,44 +42,69 @@ export const IMAGE_REGISTRY = {
     'evidence_body': '/autopsy.jpg',
     'evidence_portrait': '/family portrait.jpg',
     'object_portrait': '/family portrait.jpg',
-    
-    // Endings
     'ending_success': '/successful_accusation.jpg',
     'ending_failure': '/failure_time_ran_out.jpg',
     'ending_timeout': '/failure_time_ran_out.jpg'
 };
 
-/**
- * Audio registry
- */
 export const AUDIO_REGISTRY = {
-    mystery_bg: '/mystery_background_music.mp3',
-    ambient_storm: '/assets/sounds/ambient/storm-loop.mp3',
-    ambient_manor: '/assets/sounds/ambient/manor-loop.mp3',
-    room_study: '/assets/sounds/rooms/study-ambient.mp3',
-    room_kitchen: '/assets/sounds/rooms/kitchen-ambient.mp3',
-    sfx_door: '/assets/sounds/sfx/door-close.mp3',
-    sfx_paper: '/assets/sounds/sfx/paper-rustle.mp3',
-    sfx_thunder: '/assets/sounds/sfx/thunder.mp3'
+    mystery_bg: '/mystery_background_music.mp3'
 };
 
-const MYSTERY_SOFT_FACTOR = 0.45; // volume * factor ≈ soft bed (0.5 * 0.45 ≈ 0.22)
+const MYSTERY_SOFT_FACTOR = 0.45;
 const NORMAL_RATE = 1.0;
 const URGENT_RATE = 1.3;
 const URGENT_TIME_THRESHOLD = 10;
 
-/**
- * Media state
- */
+function loadSharedAudioPrefs() {
+    try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (raw) {
+            const p = JSON.parse(raw);
+            return {
+                audioEnabled: !Boolean(p.muted),
+                volume: typeof p.volume === 'number' && p.volume >= 0 && p.volume <= 1 ? p.volume : 0.55
+            };
+        }
+    } catch { /* ignore */ }
+    return { audioEnabled: true, volume: 0.55 };
+}
+
+function saveSharedAudioPrefs() {
+    try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+            muted: !mediaState.audioEnabled,
+            volume: mediaState.volume
+        }));
+    } catch { /* ignore */ }
+}
+
+const initialPrefs = loadSharedAudioPrefs();
+const audioListeners = new Set();
+let sfxCtx = null;
+
+function notifyAudioListeners() {
+    audioListeners.forEach((fn) => fn({
+        enabled: mediaState.audioEnabled,
+        volume: mediaState.volume
+    }));
+}
+
+export function onAudioChange(fn) {
+    audioListeners.add(fn);
+    fn({ enabled: mediaState.audioEnabled, volume: mediaState.volume });
+    return () => audioListeners.delete(fn);
+}
+
 const mediaState = {
-    audioEnabled: true,
+    audioEnabled: initialPrefs.audioEnabled,
     mysteryMusic: null,
     musicUnlocked: false,
     gamePlaying: false,
     lastTimeRemaining: null,
     currentAmbient: null,
     currentRoomAudio: null,
-    volume: 0.5
+    volume: initialPrefs.volume
 };
 
 function mysteryPlaybackVolume() {
@@ -112,14 +132,12 @@ export function isMobile() {
            (window.innerWidth <= 768);
 }
 
-/**
- * Enable/disable audio (mute override)
- * @param {boolean} enabled
- */
 export function setAudioEnabled(enabled) {
-    mediaState.audioEnabled = enabled;
+    mediaState.audioEnabled = Boolean(enabled);
+    saveSharedAudioPrefs();
+    notifyAudioListeners();
 
-    if (!enabled) {
+    if (!mediaState.audioEnabled) {
         stopMysteryMusic(false);
         stopAllAudio();
     } else if (mediaState.gamePlaying && mediaState.musicUnlocked) {
@@ -130,113 +148,71 @@ export function setAudioEnabled(enabled) {
     }
 }
 
-/**
- * @returns {number} 0–1 master volume
- */
 export function getVolume() {
     return mediaState.volume;
 }
 
-/**
- * Set master volume (0–1) and apply to playing tracks
- * @param {number} value
- */
-export function setVolume(value) {
-    const v = Number(value);
-    mediaState.volume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : mediaState.volume;
+export function setVolume(volume) {
+    mediaState.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    saveSharedAudioPrefs();
     applyVolumeToPlayingAudio();
+    notifyAudioListeners();
 }
 
-/**
- * Mark that the player is in an active playthrough
- * @param {boolean} playing
- */
 export function setGamePlaying(playing) {
     mediaState.gamePlaying = playing;
     if (!playing) {
-        stopMysteryMusic(false);
+        stopMysteryMusic(true);
     }
 }
 
-/**
- * Unlock audio on first user gesture, then start mystery track if playing
- */
-export function unlockAndStartMysteryMusic() {
-    mediaState.musicUnlocked = true;
-    if (mediaState.gamePlaying && mediaState.audioEnabled) {
-        startMysteryMusic();
-        if (mediaState.lastTimeRemaining != null) {
-            syncMysteryMusicTempo(mediaState.lastTimeRemaining);
-        }
+function ensureMysteryAudio() {
+    if (!isAudioSupported()) return null;
+    if (!mediaState.mysteryMusic) {
+        const audio = new Audio(assetUrl(AUDIO_REGISTRY.mystery_bg));
+        audio.loop = true;
+        audio.preload = 'metadata';
+        audio.volume = mysteryPlaybackVolume();
+        mediaState.mysteryMusic = audio;
     }
+    return mediaState.mysteryMusic;
 }
 
-/**
- * Soft looping mystery background music
- */
 export function startMysteryMusic() {
-    if (!mediaState.audioEnabled || !isAudioSupported() || !mediaState.gamePlaying) {
-        return;
-    }
-
-    const audioPath = AUDIO_REGISTRY.mystery_bg;
-    if (!audioPath) {
-        return;
-    }
-
-    if (mediaState.mysteryMusic) {
-        if (mediaState.mysteryMusic.paused) {
-            mediaState.mysteryMusic.play().catch(() => {});
-        }
-        return;
-    }
-
-    const audio = new Audio(audioPath);
-    audio.loop = true;
+    if (!mediaState.audioEnabled || !mediaState.gamePlaying || !mediaState.musicUnlocked) return;
+    const audio = ensureMysteryAudio();
+    if (!audio) return;
     audio.volume = mysteryPlaybackVolume();
-    audio.playbackRate = NORMAL_RATE;
-    audio.play().catch(() => {
-        // Autoplay blocked until user gesture
-    });
-
-    mediaState.mysteryMusic = audio;
+    audio.play().catch(() => {});
 }
 
-/**
- * Stop mystery music
- * @param {boolean} resetElement - If true, dispose the Audio element
- */
-export function stopMysteryMusic(resetElement = true) {
-    if (mediaState.mysteryMusic) {
-        mediaState.mysteryMusic.pause();
-        if (resetElement) {
-            mediaState.mysteryMusic.currentTime = 0;
-            mediaState.mysteryMusic = null;
-        }
+export function stopMysteryMusic(resetTime = false) {
+    const audio = mediaState.mysteryMusic;
+    if (!audio) return;
+    audio.pause();
+    if (resetTime) {
+        try { audio.currentTime = 0; } catch { /* ignore */ }
     }
 }
 
-/**
- * Speed up when time is running out
- * @param {number} timeRemaining
- */
 export function syncMysteryMusicTempo(timeRemaining) {
     mediaState.lastTimeRemaining = timeRemaining;
-
-    if (!mediaState.mysteryMusic) {
-        return;
-    }
-
+    const audio = mediaState.mysteryMusic;
+    if (!audio) return;
     const targetRate = timeRemaining <= URGENT_TIME_THRESHOLD ? URGENT_RATE : NORMAL_RATE;
-    if (mediaState.mysteryMusic.playbackRate !== targetRate) {
-        mediaState.mysteryMusic.playbackRate = targetRate;
+    if (audio.playbackRate !== targetRate) {
+        audio.playbackRate = targetRate;
     }
 }
 
-/**
- * Restart soft music for a new playthrough
- * @param {number} timeRemaining
- */
+export function unlockAndStartMysteryMusic() {
+    mediaState.musicUnlocked = true;
+    mediaState.gamePlaying = true;
+    if (mediaState.audioEnabled) {
+        startMysteryMusic();
+    }
+}
+
 export function restartMysteryMusic(timeRemaining = 30) {
     mediaState.gamePlaying = true;
     stopMysteryMusic(true);
@@ -247,58 +223,70 @@ export function restartMysteryMusic(timeRemaining = 30) {
     }
 }
 
-/** @deprecated Prefer startMysteryMusic */
-export function playAmbient(audioId) {
-    if (audioId === 'mystery_bg' || audioId === 'ambient_storm') {
-        startMysteryMusic();
-        return;
-    }
-    if (!mediaState.audioEnabled || !isAudioSupported()) {
-        return;
-    }
-    const audioPath = AUDIO_REGISTRY[audioId];
-    if (!audioPath) {
-        return;
-    }
-    if (mediaState.currentAmbient) {
-        mediaState.currentAmbient.pause();
-    }
-    const audio = new Audio(audioPath);
-    audio.loop = true;
-    audio.volume = mediaState.volume;
-    audio.play().catch(() => {});
-    mediaState.currentAmbient = audio;
+function getSfxContext() {
+    if (sfxCtx) return sfxCtx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    sfxCtx = new Ctx();
+    return sfxCtx;
 }
 
-export function playRoomAudio(roomId) {
-    if (!mediaState.audioEnabled || !isAudioSupported()) {
-        return;
+export function playAmbient(audioId) {
+    if (audioId === 'mystery_bg' || audioId === 'ambient_storm' || audioId === 'ambient_manor') {
+        startMysteryMusic();
     }
-    const audioPath = AUDIO_REGISTRY[`room_${roomId}`];
-    if (!audioPath) {
-        return;
-    }
-    if (mediaState.currentRoomAudio) {
-        mediaState.currentRoomAudio.pause();
-    }
-    const audio = new Audio(audioPath);
-    audio.loop = true;
-    audio.volume = mediaState.volume * 0.7;
-    audio.play().catch(() => {});
-    mediaState.currentRoomAudio = audio;
+}
+
+export function playRoomAudio() {
+    // Handled cleanly by mystery_bg + Web Audio SFX without 404 requests
 }
 
 export function playSFX(sfxId) {
-    if (!mediaState.audioEnabled || !isAudioSupported()) {
-        return;
+    if (!mediaState.audioEnabled) return;
+    const ctx = getSfxContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+    const now = ctx.currentTime;
+    const vol = Math.max(0.06, mediaState.volume * 0.22);
+
+    if (sfxId === 'sfx_door') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.14);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+    } else if (sfxId === 'sfx_paper') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.08);
+        g.gain.setValueAtTime(vol * 0.65, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    } else if (sfxId === 'sfx_thunder') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(75, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+        g.gain.setValueAtTime(vol * 0.5, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
     }
-    const audioPath = AUDIO_REGISTRY[sfxId];
-    if (!audioPath) {
-        return;
-    }
-    const audio = new Audio(audioPath);
-    audio.volume = mediaState.volume;
-    audio.play().catch(() => {});
 }
 
 export function stopAllAudio() {
@@ -314,7 +302,8 @@ export function stopAllAudio() {
 }
 
 export function getImagePath(imageId) {
-    return IMAGE_REGISTRY[imageId] || null;
+    const raw = IMAGE_REGISTRY[imageId];
+    return raw ? assetUrl(raw) : null;
 }
 
 export function getAudioEnabled() {

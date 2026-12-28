@@ -18,7 +18,8 @@ import {
     showInterrogationResult
 } from './game/ui.js';
 import { loadGame, saveGame, startNewGame, clearSave, hasSave } from './game/save.js';
-import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic } from './game/media.js';
+import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic, assetUrl, playSFX } from './game/media.js';
+import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
 
 /**
  * Initialize the game — restore save if present, otherwise new run
@@ -103,12 +104,14 @@ function handleAction(action) {
     
     switch (action.type) {
         case 'navigate':
+            playSFX('sfx_door');
             navigateToLocation(action.target);
             saveGame();
             updateUI();
             break;
             
         case 'examine': {
+            playSFX('sfx_paper');
             const examineResult = examineObject(action.target);
             updateStats();
             if (examineResult) {
@@ -194,8 +197,39 @@ function wireTitleScreen() {
     const beginBtn = document.getElementById('title-begin-btn');
     const continueBtn = document.getElementById('title-continue-btn');
 
+    const overwriteModal = document.getElementById('overwrite-modal');
+    const overwriteCancel = document.getElementById('overwrite-cancel');
+    const overwriteConfirm = document.getElementById('overwrite-confirm');
+
+    const closeOverwrite = () => { if (overwriteModal) overwriteModal.hidden = true; };
+
+    if (overwriteCancel) overwriteCancel.addEventListener('click', closeOverwrite);
+    if (overwriteConfirm) {
+        overwriteConfirm.addEventListener('click', () => {
+            closeOverwrite();
+            enterPlay(true);
+        });
+    }
+    if (overwriteModal) {
+        overwriteModal.addEventListener('click', (e) => {
+            if (e.target === overwriteModal) closeOverwrite();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && overwriteModal && !overwriteModal.hidden) {
+            closeOverwrite();
+        }
+    });
+
     if (beginBtn) {
-        beginBtn.addEventListener('click', () => enterPlay(true));
+        beginBtn.addEventListener('click', () => {
+            if (hasSave() && overwriteModal) {
+                overwriteModal.hidden = false;
+                overwriteCancel?.focus();
+                return;
+            }
+            enterPlay(true);
+        });
     }
 
     if (continueBtn) {
@@ -226,6 +260,10 @@ function startGame() {
     }
     
     try {
+        document.documentElement.style.setProperty('--title-backdrop-url', `url('${assetUrl('/Grand Hall (Opening Scene).jpg')}')`);
+        importSaveFromHash();
+        bindSharedBar();
+        maybeRenderHandoffBanner();
         initUI();
         wireTitleScreen();
         showTitleScreen();

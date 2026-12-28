@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: '/play/blackthorn/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
@@ -20,10 +20,8 @@ export default defineConfig({
     host: true,
     allowedHosts: [
       'wbts-shadows-over-blackthorn-manor-production.up.railway.app',
-      '.up.railway.app', // Allow all Railway subdomains
-      '.railway.app' // Allow all Railway domains
+      '.up.railway.app',
+      '.railway.app'
     ]
   }
 });
-
-
