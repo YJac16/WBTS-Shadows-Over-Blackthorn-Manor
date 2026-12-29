@@ -20,17 +20,23 @@ import {
 import { loadGame, saveGame, startNewGame, clearSave, hasSave } from './game/save.js';
 import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic, assetUrl, playSFX } from './game/media.js';
 import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
+import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
+import { playComic, isComicOpen } from './game/comics.js';
+
+let uiEpoch = 0;
+let comicSequenceActive = false;
 
 /**
  * Initialize the game — restore save if present, otherwise new run
  */
-function initGame(forceNew = false) {
+async function initGame(forceNew = false) {
     document.body.classList.remove('ending-active');
 
     if (forceNew) {
         startNewGame();
     } else if (!loadGame()) {
         startNewGame();
+        forceNew = true;
     }
 
     if (gameState.gameOver) {
@@ -41,13 +47,24 @@ function initGame(forceNew = false) {
         restartMysteryMusic(gameState.timeRemaining);
     }
 
-    updateUI();
+    await updateUI();
+
+    if (forceNew && !gameState.gameOver) {
+        comicSequenceActive = true;
+        try {
+            await playComic(OPENING_COMIC_ID);
+        } finally {
+            comicSequenceActive = false;
+        }
+    }
 }
 
 /**
  * Update all UI elements
  */
-function updateUI() {
+async function updateUI() {
+    const epoch = ++uiEpoch;
+
     if (!gameState.activeScenario) {
         showLoadingState();
         return;
@@ -58,6 +75,25 @@ function updateUI() {
     
     if (gameState.gameOver && gameState.ending) {
         clearSave();
+        const comicId = resolveEndingComicId({
+            ending: gameState.ending,
+            scenarioId: gameState.activeScenario?.id || null,
+            autopsyUnlocked: Boolean(gameState.autopsyUnlocked)
+        });
+        if (comicId) {
+            comicSequenceActive = true;
+            try {
+                await playComic(comicId, {
+                    beforeClose: () => renderEnding(gameState.ending)
+                });
+            } finally {
+                comicSequenceActive = false;
+            }
+            if (epoch !== uiEpoch) {
+                return;
+            }
+            return;
+        }
         renderEnding(gameState.ending);
         return;
     }
@@ -98,7 +134,7 @@ function showLoadingState() {
 }
 
 function handleAction(action) {
-    if (gameState.gameOver) {
+    if (gameState.gameOver || isComicOpen() || comicSequenceActive) {
         return;
     }
     
@@ -155,6 +191,9 @@ function handleAction(action) {
 }
 
 function handleAccusation(suspectId, weaponId) {
+    if (isComicOpen() || comicSequenceActive) {
+        return;
+    }
     processAccusation(suspectId, weaponId);
     clearSave();
     updateUI();
@@ -184,13 +223,10 @@ function showTitleScreen() {
     }
 }
 
-function enterPlay(forceNew) {
+async function enterPlay(forceNew) {
     hideTitleScreen();
     unlockAndStartMysteryMusic();
-    initGame(forceNew);
-    if (!gameState.gameOver) {
-        restartMysteryMusic(gameState.timeRemaining);
-    }
+    await initGame(forceNew);
 }
 
 function wireTitleScreen() {

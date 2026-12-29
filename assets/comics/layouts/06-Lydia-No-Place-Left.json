@@ -1,0 +1,305 @@
+{
+ "comic": "lydia",
+ "title": "Blackthorn Manor - Lydia: No Place Left",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Piece by piece, the night comes clear.",
+     "pos": [
+      0.3,
+      0.85
+     ],
+     "max_width": 0.46,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "LY02",
+   "image": "../art/LY02.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Lydia Crane. You knew Charles meant to let you go.",
+     "pos": [
+      0.76,
+      0.14
+     ],
+     "max_width": 0.36,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "LY03",
+   "image": "../art/LY03.png",
+   "aspect": "3:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "gap_caption",
+     "text": "Before.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "fade": {
+    "from": "cold",
+    "to": "warm"
+   }
+  },
+  {
+   "id": "LY04",
+   "image": "../art/LY04.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Dismissal for theft. Exposure would ruin her.",
+     "pos": [
+      0.25,
+      0.15
+     ],
+     "max_width": 0.38,
+     "aspect": 2.4
+    },
+    {
+     "type": "gap_caption",
+     "text": "That evening.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LY05",
+   "image": "../art/LY05.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A carving knife is gone from its block.",
+     "pos": [
+      0.25,
+      0.14
+     ],
+     "max_width": 0.34,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "LY06",
+   "image": "../art/LY06.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Late, she leaves the kitchen. Wiping her hands. Crying.",
+     "pos": [
+      0.8,
+      0.14
+     ],
+     "max_width": 0.3,
+     "aspect": 1.8
+    }
+   ]
+  },
+  {
+   "id": "LY07",
+   "image": "../art/LY07.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The kitchen knife.",
+     "pos": [
+      0.22,
+      0.2
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "LY09",
+   "image": "../art/LY09.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Close enough to touch.",
+     "pos": [
+      0.18,
+      0.82
+     ],
+     "max_width": 0.26,
+     "aspect": 2.0
+    }
+   ]
+  },
+  {
+   "id": "LY10",
+   "image": "../art/LY10.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Frantic, uneven cuts. Panic in every one.",
+     "pos": [
+      0.22,
+      0.8
+     ],
+     "max_width": 0.32,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "LY11",
+   "image": "../art/LY11.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [],
+   "fade": {
+    "from": "warm",
+    "to": "cold"
+   }
+  },
+  {
+   "id": "LY12",
+   "image": "../art/LY12.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "I only wanted to keep my place here.",
+     "speaker": "Lydia",
+     "style": "shaky",
+     "pos": [
+      0.76,
+      0.14
+     ],
+     "tail": [
+      0.36,
+      0.32
+     ],
+     "max_width": 0.3,
+     "aspect": 1.8,
+     "stop": 0.13
+    }
+   ]
+  }
+ ]
+}

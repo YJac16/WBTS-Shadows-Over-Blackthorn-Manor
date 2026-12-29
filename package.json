@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --port $PORT --host",
     "start": "vite preview --port $PORT --host",
-    "prebuild": "node scripts/prepare-assets.mjs"
+    "prebuild": "node scripts/prepare-assets.mjs",
+    "prepare:comics": "node scripts/prepare-comics.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "vite": "^5.0.0"

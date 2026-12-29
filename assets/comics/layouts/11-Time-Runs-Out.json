@@ -1,0 +1,141 @@
+{
+ "comic": "timeout",
+ "title": "Blackthorn Manor - Time Runs Out",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "TO1",
+   "image": "../art/TO1.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The candles have burned almost to nothing.",
+     "pos": [
+      0.27,
+      0.14
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "TO2",
+   "image": "../art/TO2.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "One more door. One more question.",
+     "pos": [
+      0.7,
+      0.12
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "TO3",
+   "image": "../art/TO3.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Behind you, a floorboard sighs.",
+     "pos": [
+      0.28,
+      0.88
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "TO4",
+   "image": "../art/TO4.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Too late to turn.",
+     "pos": [
+      0.26,
+      0.14
+     ],
+     "max_width": 0.36,
+     "aspect": 2.8
+    }
+   ],
+   "fade": {
+    "from": "bg",
+    "to": "black",
+    "lead": 0
+   }
+  },
+  {
+   "id": "BLACK",
+   "image": null,
+   "aspect": "3:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [],
+   "fill": "black",
+   "border": false,
+   "fade": {
+    "from": "black",
+    "to": "black",
+    "hold": true,
+    "lead": 0
+   }
+  }
+ ]
+}
