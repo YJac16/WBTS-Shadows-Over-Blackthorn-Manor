@@ -56,7 +56,11 @@ async function openComic(page) {
   await page.evaluate(() => localStorage.clear());
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.click('#title-begin-btn');
-  await page.waitForSelector('#comic-overlay:not([hidden])');
+  await page.waitForFunction(() => {
+    const overlay = document.getElementById('comic-overlay');
+    const first = document.querySelector('#comic-column img');
+    return overlay && !overlay.hidden && first?.getAttribute('src');
+  });
   await page.locator('#comic-scroller').focus();
 }
 

@@ -11,6 +11,7 @@ import { comicMetaPath, comicSlicePath } from './comic-map.js';
 const FADE_MS = 280;
 
 let activePlayback = null;
+let coverVisible = false;
 
 function prefersReducedMotion() {
     return typeof window !== 'undefined'
@@ -86,6 +87,50 @@ function setBackgroundInert(inert) {
     });
 }
 
+function resetComicScroll(scroller) {
+    if (!scroller) return;
+    scroller.scrollTop = 0;
+    scroller.scrollTo(0, 0);
+}
+
+function showCover(overlay) {
+    overlay.hidden = false;
+    overlay.classList.add('comic-overlay--visible');
+    document.body.classList.add('comic-active');
+    setBackgroundInert(true);
+    coverVisible = true;
+    resetComicScroll(overlay.querySelector('#comic-scroller'));
+}
+
+function hideCover(overlay) {
+    if (!overlay) return;
+    overlay.hidden = true;
+    overlay.classList.remove('comic-overlay--visible', 'comic-overlay--instant', 'comic-overlay--enter', 'comic-overlay--loading');
+    const column = overlay.querySelector('#comic-column');
+    const transcript = overlay.querySelector('#comic-transcript');
+    const scroller = overlay.querySelector('#comic-scroller');
+    if (column) column.innerHTML = '';
+    if (transcript) transcript.innerHTML = '';
+    resetComicScroll(scroller);
+    document.body.classList.remove('comic-active');
+    setBackgroundInert(false);
+    coverVisible = false;
+}
+
+/**
+ * Cover the game immediately so the hall or accusation screen cannot flash
+ * through while a comic is loading.
+ */
+export function showComicCover() {
+    const overlay = ensureOverlay();
+    overlay.classList.add('comic-overlay--loading');
+    showCover(overlay);
+}
+
+export function hideComicCover() {
+    hideCover(document.getElementById('comic-overlay'));
+}
+
 function setContinuePending(button, pending) {
     if (!button) return;
     button.classList.toggle('is-pending', pending);
@@ -125,6 +170,8 @@ async function playComicInternal(comicId, options = {}) {
     const transcript = overlay.querySelector('#comic-transcript');
     const reduceMotion = prefersReducedMotion();
 
+    showComicCover();
+
     let meta;
     try {
         meta = await fetchJson(assetUrl(comicMetaPath(comicId)));
@@ -134,13 +181,14 @@ async function playComicInternal(comicId, options = {}) {
         await loadImage(assetUrl(comicSlicePath(comicId, meta.slices[0].file)));
     } catch (error) {
         console.warn('Comic unavailable, continuing without it.', error);
+        hideComicCover();
         return;
     }
 
     column.innerHTML = '';
     transcript.innerHTML = '';
-    scroller.scrollTop = 0;
     setContinuePending(continueBtn, true);
+    resetComicScroll(scroller);
 
     const sliceNodes = meta.slices.map((slice, index) => {
         const img = document.createElement('img');
@@ -170,11 +218,11 @@ async function playComicInternal(comicId, options = {}) {
     }
 
     const previouslyFocused = document.activeElement;
-    document.body.classList.add('comic-active');
-    overlay.hidden = false;
-    overlay.classList.add('comic-overlay--visible');
+    overlay.classList.remove('comic-overlay--loading');
     overlay.classList.toggle('comic-overlay--instant', reduceMotion);
-    setBackgroundInert(true);
+    showCover(overlay);
+    resetComicScroll(scroller);
+    requestAnimationFrame(() => resetComicScroll(scroller));
 
     let reachedEnd = false;
     const revealNearbySlices = () => {
@@ -297,16 +345,15 @@ async function playComicInternal(comicId, options = {}) {
         await wait(FADE_MS);
     }
 
-    overlay.hidden = true;
-    overlay.classList.remove('comic-overlay--visible', 'comic-overlay--instant', 'comic-overlay--enter');
-    column.innerHTML = '';
-    transcript.innerHTML = '';
-    document.body.classList.remove('comic-active');
-    setBackgroundInert(false);
+    hideCover(overlay);
 
     if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
         previouslyFocused.focus();
     }
+}
+
+export function isComicCoverVisible() {
+    return coverVisible;
 }
 
 export function isComicOpen() {

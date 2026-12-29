@@ -1716,7 +1716,13 @@ body.comic-active {
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+    overflow-anchor: none;
     outline: none;
+}
+
+.comic-overlay--loading .comic-overlay__column,
+.comic-overlay--loading .comic-overlay__end {
+    visibility: hidden;
 }
 
 .comic-overlay__column {

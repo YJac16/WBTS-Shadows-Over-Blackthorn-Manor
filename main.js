@@ -21,7 +21,7 @@ import { loadGame, saveGame, startNewGame, clearSave, hasSave } from './game/sav
 import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic, assetUrl, playSFX } from './game/media.js';
 import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
 import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
-import { playComic, isComicOpen } from './game/comics.js';
+import { playComic, isComicOpen, showComicCover, hideComicCover } from './game/comics.js';
 
 let uiEpoch = 0;
 let comicSequenceActive = false;
@@ -47,6 +47,10 @@ async function initGame(forceNew = false) {
         restartMysteryMusic(gameState.timeRemaining);
     }
 
+    if (forceNew && !gameState.gameOver) {
+        showComicCover();
+    }
+
     await updateUI();
 
     if (forceNew && !gameState.gameOver) {
@@ -55,6 +59,7 @@ async function initGame(forceNew = false) {
             await playComic(OPENING_COMIC_ID);
         } finally {
             comicSequenceActive = false;
+            hideComicCover();
         }
     }
 }
@@ -82,15 +87,24 @@ async function updateUI() {
         });
         if (comicId) {
             comicSequenceActive = true;
+            showComicCover();
+            let endingRendered = false;
             try {
                 await playComic(comicId, {
-                    beforeClose: () => renderEnding(gameState.ending)
+                    beforeClose: () => {
+                        renderEnding(gameState.ending);
+                        endingRendered = true;
+                    }
                 });
             } finally {
                 comicSequenceActive = false;
             }
             if (epoch !== uiEpoch) {
                 return;
+            }
+            if (!endingRendered) {
+                hideComicCover();
+                renderEnding(gameState.ending);
             }
             return;
         }
@@ -225,6 +239,9 @@ function showTitleScreen() {
 
 async function enterPlay(forceNew) {
     hideTitleScreen();
+    if (forceNew) {
+        showComicCover();
+    }
     unlockAndStartMysteryMusic();
     await initGame(forceNew);
 }
