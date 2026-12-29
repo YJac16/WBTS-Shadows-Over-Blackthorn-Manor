@@ -62,7 +62,7 @@ function ensureOverlay() {
         <div class="comic-overlay__scroller" id="comic-scroller" tabindex="0">
             <div class="comic-overlay__column" id="comic-column"></div>
             <div class="comic-overlay__end">
-                <button type="button" class="choice-button comic-overlay__continue" id="comic-continue-btn">Continue</button>
+                <button type="button" class="choice-button comic-overlay__continue is-pending" id="comic-continue-btn" aria-hidden="true" tabindex="-1">Continue</button>
             </div>
         </div>
         <div id="comic-transcript" class="sr-only"></div>
@@ -84,6 +84,13 @@ function setBackgroundInert(inert) {
             el.removeAttribute('aria-hidden');
         }
     });
+}
+
+function setContinuePending(button, pending) {
+    if (!button) return;
+    button.classList.toggle('is-pending', pending);
+    button.setAttribute('aria-hidden', pending ? 'true' : 'false');
+    button.tabIndex = pending ? -1 : 0;
 }
 
 function updateProgress(scroller, bar) {
@@ -133,7 +140,7 @@ async function playComicInternal(comicId, options = {}) {
     column.innerHTML = '';
     transcript.innerHTML = '';
     scroller.scrollTop = 0;
-    continueBtn.hidden = true;
+    setContinuePending(continueBtn, true);
 
     const sliceNodes = meta.slices.map((slice, index) => {
         const img = document.createElement('img');
@@ -184,7 +191,7 @@ async function playComicInternal(comicId, options = {}) {
         if (atEnd || scroller.scrollHeight <= scroller.clientHeight + 8) {
             reachedEnd = true;
         }
-        continueBtn.hidden = !reachedEnd;
+        setContinuePending(continueBtn, !reachedEnd);
         updateProgress(scroller, progressBar);
     };
 
@@ -216,7 +223,7 @@ async function playComicInternal(comicId, options = {}) {
                 return;
             }
             if (event.key === 'Tab') {
-                const focusables = [skipBtn, scroller, continueBtn].filter((el) => !el.hidden);
+                const focusables = [skipBtn, scroller, continueBtn].filter((el) => !el.classList.contains('is-pending'));
                 const first = focusables[0];
                 const last = focusables[focusables.length - 1];
                 if (event.shiftKey && document.activeElement === first) {
