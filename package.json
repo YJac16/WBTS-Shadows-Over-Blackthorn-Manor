@@ -11,7 +11,8 @@
     "prebuild": "node scripts/prepare-assets.mjs",
     "prepare:comics": "node scripts/prepare-comics.mjs",
     "test": "node --test tests/comic-map.test.mjs",
-    "test:comic-end": "node tests/comic-continue-visible.mjs"
+    "test:comic-end": "node tests/comic-continue-visible.mjs",
+    "test:comic-session": "node tests/comic-session-reset.mjs"
   },
   "devDependencies": {
     "vite": "^5.0.0"
