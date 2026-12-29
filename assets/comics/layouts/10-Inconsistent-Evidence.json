@@ -1,0 +1,139 @@
+{
+ "comic": "inconsistent",
+ "title": "Blackthorn Manor - Inconsistent Evidence",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "F1",
+   "image": "../art/F1.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The name lands. The proof does not.",
+     "pos": [
+      0.28,
+      0.14
+     ],
+     "max_width": 0.42,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "IE2",
+   "image": "../art/IE2.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The weapon and the body tell different stories.",
+     "pos": [
+      0.24,
+      0.22
+     ],
+     "max_width": 0.36,
+     "aspect": 2.4
+    }
+   ]
+  },
+  {
+   "id": "IE3",
+   "image": "../art/IE3.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Doubt moves through the hall like a draught.",
+     "pos": [
+      0.24,
+      0.14
+     ],
+     "max_width": 0.32,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "IE4",
+   "image": "../art/IE4.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Your footing goes with it.",
+     "pos": [
+      0.26,
+      0.86
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "F2",
+   "image": "../art/F2.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Ask again what could have killed him.",
+     "pos": [
+      0.27,
+      0.82
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  }
+ ]
+}

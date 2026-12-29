@@ -546,7 +546,7 @@ The investigation continues, but your credibility has been damaged. Time is runn
 **FAILED: Evidence Inconsistency**`
         },
         
-        false: {
+        false: gameState.autopsyUnlocked ? {
             title: 'Wrong Accusation',
             text: `You point your finger at ${accusedSuspectName}, confident in your accusation. But as the words leave your mouth, you realize your mistake.
 
@@ -559,6 +559,9 @@ ${gameState.timeRemaining > 0
 The storm continues, and Blackthorn Manor keeps its secrets.
 
 **FALSE ENDING: Justice Denied**`
+        } : {
+            title: 'The Charge Cannot Stand',
+            text: `You point your finger, but you never learned how Charles died. Without a cause of death, the charge cannot stand.`
         },
         
         timeout: {

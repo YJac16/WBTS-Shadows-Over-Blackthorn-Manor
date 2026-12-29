@@ -1,0 +1,297 @@
+{
+ "comic": "whitlock",
+ "title": "Blackthorn Manor - Whitlock: A Trained Hand",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Piece by piece, the night comes clear.",
+     "pos": [
+      0.3,
+      0.85
+     ],
+     "max_width": 0.46,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "WH02",
+   "image": "../art/WH02.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Dr. Adrian Whitlock. That cut took training.",
+     "pos": [
+      0.75,
+      0.14
+     ],
+     "max_width": 0.36,
+     "aspect": 2.4
+    },
+    {
+     "type": "gap_caption",
+     "text": "Before.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "fade": {
+    "from": "cold",
+    "to": "warm"
+   }
+  },
+  {
+   "id": "WH03",
+   "image": "../art/WH03.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Malpractice found. Resign, or be reported.",
+     "pos": [
+      0.25,
+      0.14
+     ],
+     "max_width": 0.38,
+     "aspect": 2.4
+    },
+    {
+     "type": "gap_caption",
+     "text": "That evening.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WH04",
+   "image": "../art/WH04.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "He arrives early. Calm as a house call.",
+     "pos": [
+      0.22,
+      0.13
+     ],
+     "max_width": 0.3,
+     "aspect": 1.9
+    }
+   ]
+  },
+  {
+   "id": "WH05",
+   "image": "../art/WH05.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The others leave. The doctor stays.",
+     "pos": [
+      0.25,
+      0.86
+     ],
+     "max_width": 0.38,
+     "aspect": 2.6
+    },
+    {
+     "type": "sfx",
+     "text": "click",
+     "pos": [
+      0.86,
+      0.55
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WH06",
+   "image": "../art/WH06.png",
+   "aspect": "3:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": []
+  },
+  {
+   "id": "WH07",
+   "image": "../art/WH07.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The surgical scalpel.",
+     "pos": [
+      0.76,
+      0.18
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "WH08",
+   "image": "../art/WH08.png",
+   "aspect": "5:4",
+   "crop": [
+    0.0,
+    0.0,
+    1.0,
+    0.64
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "One cut. Steady. Surgical.",
+     "pos": [
+      0.22,
+      0.84
+     ],
+     "max_width": 0.3,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "WH09",
+   "image": "../art/WH09.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "One slot in his bag is empty.",
+     "pos": [
+      0.22,
+      0.14
+     ],
+     "max_width": 0.3,
+     "aspect": 2.2
+    }
+   ],
+   "fade": {
+    "from": "warm",
+    "to": "cold"
+   }
+  },
+  {
+   "id": "WH10",
+   "image": "../art/WH10.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "Sometimes circumstances force difficult choices.",
+     "speaker": "Dr. Whitlock",
+     "style": "shaky",
+     "pos": [
+      0.8,
+      0.14
+     ],
+     "tail": [
+      0.47,
+      0.3
+     ],
+     "max_width": 0.27,
+     "aspect": 1.5,
+     "stop": 0.15
+    }
+   ]
+  }
+ ]
+}
