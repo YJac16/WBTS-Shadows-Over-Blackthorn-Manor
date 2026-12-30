@@ -1,0 +1,324 @@
+{
+ "comic": "eleanor",
+ "title": "Blackthorn Manor - Eleanor: What She Poured",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Piece by piece, the night comes clear.",
+     "pos": [
+      0.3,
+      0.85
+     ],
+     "max_width": 0.46,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "EL02",
+   "image": "../art/EL02.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Eleanor Blackthorn. You poured his last drink.",
+     "pos": [
+      0.76,
+      0.14
+     ],
+     "max_width": 0.36,
+     "aspect": 2.4
+    }
+   ]
+  },
+  {
+   "id": "EL03",
+   "image": "../art/EL03.png",
+   "aspect": "3:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "gap_caption",
+     "text": "Days before.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "fade": {
+    "from": "cold",
+    "to": "warm"
+   }
+  },
+  {
+   "id": "EL04",
+   "image": "../art/EL04.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A new will. Eleanor struck out, to be left with nothing.",
+     "pos": [
+      0.24,
+      0.16
+     ],
+     "max_width": 0.36,
+     "aspect": 2.4
+    }
+   ]
+  },
+  {
+   "id": "EL05",
+   "image": "../art/EL05.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A broken marriage. Growing desperation about money.",
+     "pos": [
+      0.78,
+      0.13
+     ],
+     "max_width": 0.32,
+     "aspect": 2.0
+    },
+    {
+     "type": "gap_caption",
+     "text": "That evening.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EL06A",
+   "image": "../art/EL06A.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The poison vial.",
+     "pos": [
+      0.82,
+      0.2
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "EL06",
+   "image": "../art/EL06.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Tonight she pours his drink herself. For once.",
+     "pos": [
+      0.25,
+      0.13
+     ],
+     "max_width": 0.34,
+     "aspect": 2.2
+    },
+    {
+     "type": "sfx",
+     "text": "drip",
+     "pos": [
+      0.34,
+      0.8
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EL07",
+   "image": "../art/EL07.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A tray toward the study, before the worst of the storm.",
+     "pos": [
+      0.3,
+      0.9
+     ],
+     "max_width": 0.42,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "EL08",
+   "image": "../art/EL08.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Tasteless. He drinks.",
+     "pos": [
+      0.27,
+      0.2
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "EL09",
+   "image": "../art/EL09.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "No struggle. No wounds. Gone soon after.",
+     "pos": [
+      0.46,
+      0.16
+     ],
+     "max_width": 0.4,
+     "aspect": 2.6
+    }
+   ],
+   "fade": {
+    "from": "warm",
+    "to": "cold"
+   }
+  },
+  {
+   "id": "EL10",
+   "image": "../art/EL10.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "I had my reasons, but I never wanted it to come to this.",
+     "speaker": "Eleanor",
+     "style": "shaky",
+     "pos": [
+      0.77,
+      0.14
+     ],
+     "tail": [
+      0.44,
+      0.29
+     ],
+     "max_width": 0.3,
+     "aspect": 1.6,
+     "stop": 0.1
+    }
+   ]
+  }
+ ]
+}

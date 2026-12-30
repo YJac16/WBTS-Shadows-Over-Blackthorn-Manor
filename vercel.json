@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/play/blackthorn",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/play/blackthorn/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/play/blackthorn/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}

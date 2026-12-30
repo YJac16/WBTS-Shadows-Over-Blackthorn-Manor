@@ -1,0 +1,139 @@
+{
+ "comic": "wrong",
+ "title": "Blackthorn Manor - Wrong Accusation",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "F1",
+   "image": "../art/F1.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The words are barely out before the room turns cold.",
+     "pos": [
+      0.28,
+      0.14
+     ],
+     "max_width": 0.42,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "D1",
+   "image": "../art/D1.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "An innocent name will carry this.",
+     "pos": [
+      0.5,
+      0.1
+     ],
+     "max_width": 0.44,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "WA3",
+   "image": "../art/WA3.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Somewhere in the house, someone breathes easier.",
+     "pos": [
+      0.28,
+      0.88
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "F2",
+   "image": "../art/F2.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Behind one of those windows, the truth waits.",
+     "pos": [
+      0.27,
+      0.82
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  },
+  {
+   "id": "WA5",
+   "image": "../art/WA5.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The house keeps what you missed.",
+     "pos": [
+      0.7,
+      0.12
+     ],
+     "max_width": 0.4,
+     "aspect": 2.8
+    }
+   ]
+  }
+ ]
+}

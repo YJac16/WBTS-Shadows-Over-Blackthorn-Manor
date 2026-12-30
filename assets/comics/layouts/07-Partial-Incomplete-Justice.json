@@ -1,0 +1,113 @@
+{
+ "comic": "partial",
+ "title": "Blackthorn Manor - Partial: Incomplete Justice",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "You accuse. The hall waits for more.",
+     "pos": [
+      0.3,
+      0.85
+     ],
+     "max_width": 0.46,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "PA02",
+   "image": "../art/PA02.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "You have the name. You never heard their side.",
+     "pos": [
+      0.28,
+      0.86
+     ],
+     "max_width": 0.46,
+     "aspect": 3.6
+    }
+   ]
+  },
+  {
+   "id": "D1",
+   "image": "../art/D1.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A door shuts on the accused.",
+     "pos": [
+      0.5,
+      0.1
+     ],
+     "max_width": 0.44,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "PA04",
+   "image": "../art/PA04.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Behind it, the reason stays unheard.",
+     "pos": [
+      0.25,
+      0.18
+     ],
+     "max_width": 0.38,
+     "aspect": 2.6
+    }
+   ]
+  }
+ ]
+}

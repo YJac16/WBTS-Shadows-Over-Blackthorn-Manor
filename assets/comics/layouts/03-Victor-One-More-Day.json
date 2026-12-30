@@ -1,0 +1,429 @@
+{
+ "comic": "victor",
+ "title": "Blackthorn Manor - Victor: One More Day",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Piece by piece, the night comes clear.",
+     "pos": [
+      0.3,
+      0.85
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VI02",
+   "image": "../art/VI02.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Victor Hale. Charles had found your accounts.",
+     "pos": [
+      0.84,
+      0.2
+     ],
+     "max_width": 0.27,
+     "aspect": 1.6
+    }
+   ]
+  },
+  {
+   "id": "VI03",
+   "image": "../art/VI03.png",
+   "aspect": "2:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.9,
+   "offset": 0.1,
+   "gap_after": 560,
+   "items": [
+    {
+     "type": "gap_caption",
+     "text": "That evening.",
+     "pos": [
+      0.5,
+      0.45
+     ]
+    }
+   ],
+   "fade": {
+    "from": "cold",
+    "to": "warm"
+   }
+  },
+  {
+   "id": "VI04",
+   "image": "../art/VI04-charles.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "I've been through your accounts, Victor. Large sums are missing.",
+     "speaker": "Charles",
+     "style": "normal",
+     "pos": [
+      0.25,
+      0.1
+     ],
+     "tail": [
+      0.345,
+      0.2
+     ],
+     "straddle": "top",
+     "overhang": 0.78,
+     "tail_anchor": 98,
+     "stop": 0.06,
+     "max_tail": 0.09,
+     "bend": 0.14
+    }
+   ]
+  },
+  {
+   "id": "VI05",
+   "image": "../art/VI05.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.86,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "I intend to expose this.",
+     "speaker": "Charles",
+     "style": "normal",
+     "pos": [
+      0.52,
+      0.24
+     ],
+     "tail": [
+      0.12,
+      0.04
+     ],
+     "stop": 0.1,
+     "max_tail": 0.085,
+     "bend": 0.14,
+     "max_width": 0.34
+    },
+    {
+     "type": "sfx",
+     "text": "shff",
+     "pos": [
+      0.8,
+      0.52
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VI06",
+   "image": "../art/VI06.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.9,
+   "offset": 0.05,
+   "gap_after": 200,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "The accounts are complicated, not criminal.",
+     "speaker": "Victor",
+     "style": "normal",
+     "pos": [
+      0.28,
+      0.17
+     ],
+     "tail": [
+      0.72,
+      0.355
+     ],
+     "max_width": 0.3,
+     "aspect": 1.7,
+     "stop": 0.17
+    }
+   ]
+  },
+  {
+   "id": "VI07",
+   "image": "../art/VI07.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "Please, Charles. Just give me time.",
+     "speaker": "Victor",
+     "style": "normal",
+     "pos": [
+      0.21,
+      0.1
+     ],
+     "tail": [
+      0.5,
+      0.33
+     ],
+     "straddle": "top",
+     "overhang": 0.4,
+     "stop": 0.11,
+     "max_tail": 0.1
+    },
+    {
+     "type": "balloon",
+     "text": "One more day.",
+     "speaker": "Victor",
+     "style": "wavering",
+     "link": false,
+     "pos": [
+      0.81,
+      0.1
+     ],
+     "straddle": "top",
+     "overhang": 0.4,
+     "tail": [
+      0.5,
+      0.33
+     ],
+     "stop": 0.12,
+     "max_tail": 0.1
+    },
+    {
+     "type": "sfx",
+     "text": "thud",
+     "pos": [
+      0.11,
+      0.78
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VI08",
+   "image": "../art/VI08-charles-clean.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "No. I'm cutting you off. For good.",
+     "speaker": "Charles",
+     "style": "normal",
+     "pos": [
+      0.25,
+      0.22
+     ],
+     "tail": [
+      0.64,
+      0.24
+     ],
+     "max_width": 0.34,
+     "stop": 0.14
+    }
+   ]
+  },
+  {
+   "id": "VI09",
+   "image": "../art/VI09.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.86,
+   "offset": 0.14,
+   "gap_after": 200,
+   "items": [
+    {
+     "type": "marks",
+     "pos": [
+      0.53,
+      0.365
+     ],
+     "direction": 172
+    }
+   ]
+  },
+  {
+   "id": "VI10",
+   "image": "../art/VI10.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 190,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The antique letter opener.",
+     "pos": [
+      0.74,
+      0.2
+     ],
+     "max_width": 0.4
+    },
+    {
+     "type": "gap_sfx",
+     "text": "skrreet",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VI11",
+   "image": "../art/VI11.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 440,
+   "items": [
+    {
+     "type": "gap_caption",
+     "text": "Then quiet.",
+     "pos": [
+      0.5,
+      0.68
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VI12",
+   "image": "../art/VI12.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.9,
+   "offset": 0.05,
+   "gap_after": 360,
+   "items": [],
+   "fade": {
+    "from": "warm",
+    "to": "cold"
+   }
+  },
+  {
+   "id": "VI13",
+   "image": "../art/VI13.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "We argued numbers… nothing else.",
+     "speaker": "Victor",
+     "style": "shaky",
+     "pos": [
+      0.86,
+      0.1
+     ],
+     "tail": [
+      0.6,
+      0.4
+     ],
+     "straddle": "top",
+     "overhang": 0.45,
+     "max_width": 0.25,
+     "aspect": 1.9,
+     "stop": 0.17,
+     "max_tail": 0.065,
+     "tail_anchor": 100,
+     "bend": 0.12
+    }
+   ]
+  }
+ ]
+}

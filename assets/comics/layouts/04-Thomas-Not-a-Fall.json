@@ -1,0 +1,320 @@
+{
+ "comic": "thomas",
+ "title": "Blackthorn Manor - Thomas: Not a Fall",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "S1",
+   "image": "../art/S1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Piece by piece, the night comes clear.",
+     "pos": [
+      0.3,
+      0.85
+     ],
+     "max_width": 0.46,
+     "aspect": 3.4
+    }
+   ]
+  },
+  {
+   "id": "TH02",
+   "image": "../art/TH02.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Thomas Reed. A fall did not do that.",
+     "pos": [
+      0.74,
+      0.16
+     ],
+     "max_width": 0.38,
+     "aspect": 2.4
+    }
+   ]
+  },
+  {
+   "id": "TH03",
+   "image": "../art/TH03.png",
+   "aspect": "3:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "gap_caption",
+     "text": "Before.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "fade": {
+    "from": "cold",
+    "to": "warm"
+   }
+  },
+  {
+   "id": "TH04",
+   "image": "../art/TH04.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Thomas overhears that staff cuts are coming.",
+     "pos": [
+      0.22,
+      0.14
+     ],
+     "max_width": 0.3,
+     "aspect": 1.9
+    }
+   ]
+  },
+  {
+   "id": "TH05",
+   "image": "../art/TH05.png",
+   "aspect": "1:1",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "He fears he is next to go.",
+     "pos": [
+      0.2,
+      0.72
+     ],
+     "max_width": 0.3,
+     "aspect": 2.0
+    },
+    {
+     "type": "gap_caption",
+     "text": "That evening.",
+     "pos": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TH06",
+   "image": "../art/TH06.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Near the study all evening, something long and dark in hand.",
+     "pos": [
+      0.22,
+      0.86
+     ],
+     "max_width": 0.32,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "TH07",
+   "image": "../art/TH07.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": []
+  },
+  {
+   "id": "TH08",
+   "image": "../art/TH08.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The fireplace poker.",
+     "pos": [
+      0.22,
+      0.82
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "TH09",
+   "image": "../art/TH09.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A heavy blow, from behind.",
+     "pos": [
+      0.24,
+      0.9
+     ],
+     "max_width": 0.36,
+     "aspect": 2.6
+    }
+   ]
+  },
+  {
+   "id": "TH10",
+   "image": "../art/TH10.png",
+   "aspect": "31:30",
+   "crop": [
+    0.0,
+    0.16,
+    0.62,
+    0.96
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A staged accident. Iron wiped in haste.",
+     "pos": [
+      0.7,
+      0.14
+     ],
+     "max_width": 0.4,
+     "aspect": 2.6
+    }
+   ]
+  },
+  {
+   "id": "TH11",
+   "image": "../art/TH11.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [],
+   "fade": {
+    "from": "warm",
+    "to": "cold"
+   }
+  },
+  {
+   "id": "TH12",
+   "image": "../art/TH12.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "balloon",
+     "text": "It was an accident, I swear!",
+     "speaker": "Thomas",
+     "style": "shaky",
+     "pos": [
+      0.64,
+      0.17
+     ],
+     "tail": [
+      0.31,
+      0.29
+     ],
+     "max_width": 0.3,
+     "aspect": 2.0,
+     "stop": 0.1
+    }
+   ]
+  }
+ ]
+}

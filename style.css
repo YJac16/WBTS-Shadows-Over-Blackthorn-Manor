@@ -160,7 +160,7 @@ body {
     right: 0;
     bottom: 0;
     background-color: rgba(0, 0, 0, 0.9);
-    z-index: 200;
+    z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1277,7 +1277,7 @@ body.ending-active .play-again-button {
     background-color: var(--bg-darker);
     background-image:
         linear-gradient(to bottom, rgba(5, 5, 5, 0.72), rgba(5, 5, 5, 0.88)),
-        url('/Grand Hall (Opening Scene).jpg');
+        var(--title-backdrop-url, url('/play/blackthorn/Grand Hall (Opening Scene).jpg'));
     background-size: cover;
     background-position: center;
     text-align: center;
@@ -1404,3 +1404,380 @@ body.ending-active #journal-sidebar {
     margin-bottom: 1rem;
 }
 
+
+
+/* === Athariq Shared Return-to-Hub Bar & P0/P1 Fixes === */
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+#app {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.athariq-bar {
+    position: relative;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: env(safe-area-inset-top, 0px) 0.75rem 0;
+    background: rgba(13, 13, 16, 0.96);
+    border-bottom: 1px solid rgba(201, 168, 106, 0.25);
+    flex-shrink: 0;
+}
+
+.athariq-bar__back,
+.athariq-bar__mute {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.65rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    color: #f3f1ee;
+    text-decoration: none;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+.athariq-bar__back:hover,
+.athariq-bar__mute:hover,
+.athariq-bar__back:focus-visible,
+.athariq-bar__mute:focus-visible {
+    border-color: rgba(201, 168, 106, 0.55);
+    background: rgba(201, 168, 106, 0.12);
+    outline: none;
+}
+
+.athariq-bar__title {
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(243, 241, 238, 0.78);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title-premise {
+    max-width: 460px;
+    margin: 0 auto 1.35rem;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: rgba(243, 241, 238, 0.84);
+}
+
+/* Raise choice border contrast (>= 3:1) and touch targets (>= 44px) */
+.choice-button {
+    border: 1px solid rgba(201, 168, 106, 0.42);
+    min-height: 44px;
+}
+
+.choice-button:hover,
+.choice-button:focus-visible {
+    border-color: rgba(201, 168, 106, 0.85);
+    outline: 2px solid rgba(201, 168, 106, 0.45);
+    outline-offset: 1px;
+}
+
+.desktop-settings-btn,
+.bottom-menu-toggle,
+.bottom-menu-item,
+.panel-close {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.menu-clue-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    margin-left: 4px;
+    border-radius: 999px;
+    background: #c9a86a;
+    color: #0d0d10;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.menu-clue-badge[hidden] {
+    display: none;
+}
+
+/* P0 Mobile 6-choice Grand Hall clipping fix */
+@media (max-width: 768px) {
+    #game-container {
+        height: calc(100dvh - 44px - env(safe-area-inset-top, 0px));
+    }
+
+    #room-stage {
+        flex: 0 0 24%;
+        min-height: 120px;
+        max-height: 28%;
+    }
+
+    #scene-scroll {
+        flex: 1 1 0;
+        min-height: 0;
+        gap: 0.45rem;
+        padding: 0.45rem 0.65rem 0.5rem;
+    }
+
+    #scene-narrative {
+        flex: 0 1 28%;
+        min-height: 68px;
+        max-height: 32%;
+    }
+
+    #choices-container {
+        flex: 1 1 0;
+        min-height: 0;
+        justify-content: flex-start !important;
+        overflow-y: auto;
+        padding: 0.15rem 0.1rem 0.6rem;
+        gap: 0.45rem;
+    }
+
+    .choice-button {
+        padding: 0.6rem 0.85rem;
+        min-height: 44px;
+        font-size: 0.88rem;
+    }
+}
+
+/* Save-overwrite confirmation modal */
+.confirm-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(6, 7, 10, 0.84);
+    backdrop-filter: blur(6px);
+}
+
+.confirm-modal[hidden] {
+    display: none;
+}
+
+.confirm-modal__card {
+    width: 100%;
+    max-width: 400px;
+    padding: 1.5rem;
+    border-radius: 8px;
+    background: #141418;
+    border: 1px solid rgba(201, 168, 106, 0.42);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    text-align: center;
+}
+
+.confirm-modal__title {
+    font-size: 1.15rem;
+    color: #f3f1ee;
+    margin-bottom: 0.65rem;
+}
+
+.confirm-modal__text {
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: rgba(243, 241, 238, 0.8);
+    margin-bottom: 1.25rem;
+}
+
+.confirm-modal__actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+}
+
+.confirm-modal__actions .title-btn {
+    flex: 1;
+    min-height: 44px;
+}
+
+/* Standalone save-migration handoff banner */
+.athariq-handoff {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: #1c1d1f;
+    border-bottom: 1px solid rgba(201, 168, 106, 0.4);
+    color: #f3f1ee;
+    font-size: 0.85rem;
+    z-index: 95;
+}
+
+.athariq-handoff__link {
+    color: #e4c37b;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.athariq-handoff__close {
+    min-width: 36px;
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: #b8b4ae;
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+
+/* Vertical comic cutscenes */
+body.comic-active {
+    overflow: hidden;
+}
+
+.comic-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: flex;
+    flex-direction: column;
+    background: #050507;
+    color: var(--text-soft);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.comic-overlay[hidden] {
+    display: none !important;
+}
+
+.comic-overlay--visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.comic-overlay--enter,
+.comic-overlay--visible {
+    opacity: 1;
+    transition: none;
+}
+
+.comic-overlay--instant,
+.comic-overlay--instant.comic-overlay--enter,
+.comic-overlay--instant.comic-overlay--visible {
+    transition: none;
+}
+
+.comic-overlay__progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    z-index: 2;
+}
+
+.comic-overlay__progress-bar {
+    height: 100%;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: rgba(201, 168, 106, 0.7);
+}
+
+.comic-overlay__toolbar {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    z-index: 3;
+}
+
+.comic-overlay__skip,
+.comic-overlay__continue {
+    text-align: center;
+    min-width: 7.5rem;
+    background: rgba(10, 10, 12, 0.88);
+}
+
+.comic-overlay__scroller {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+    outline: none;
+}
+
+.comic-overlay--loading .comic-overlay__column,
+.comic-overlay--loading .comic-overlay__end {
+    visibility: hidden;
+}
+
+.comic-overlay__column {
+    width: 100%;
+    margin: 0 auto;
+    background: #050507;
+    font-size: 0;
+    line-height: 0;
+}
+
+.comic-overlay__slice {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    vertical-align: top;
+}
+
+.comic-overlay__end {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.5rem 1rem calc(2rem + env(safe-area-inset-bottom, 0px));
+    background: #050507;
+}
+
+.comic-overlay__continue.is-pending {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+@media (min-width: 768px) {
+    .comic-overlay__column,
+    .comic-overlay__end {
+        max-width: 640px;
+    }
+
+    .comic-overlay__column {
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+    }
+}
+
+@media (min-width: 1100px) {
+    .comic-overlay__column,
+    .comic-overlay__end {
+        max-width: 720px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .comic-overlay--enter,
+    .comic-overlay--visible {
+        transition: none;
+    }
+}

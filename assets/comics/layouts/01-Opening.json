@@ -1,0 +1,102 @@
+{
+ "comic": "opening",
+ "title": "Blackthorn Manor - Opening",
+ "width": 1080,
+ "top": 70,
+ "bottom": 60,
+ "panels": [
+  {
+   "id": "OP1",
+   "image": "../art/OP1.png",
+   "aspect": "16:9",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 220,
+   "items": [
+    {
+     "type": "caption",
+     "text": "A long night at Blackthorn Manor.",
+     "pos": [
+      0.27,
+      0.82
+     ],
+     "max_width": 0.4,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "OP2",
+   "image": "../art/OP2.png",
+   "aspect": "4:5",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 0.88,
+   "offset": 0.12,
+   "gap_after": 80,
+   "items": [
+    {
+     "type": "caption",
+     "text": "The storm shakes every pane.",
+     "pos": [
+      0.22,
+      0.84
+     ],
+     "max_width": 0.3,
+     "aspect": 2.2
+    }
+   ]
+  },
+  {
+   "id": "OP3",
+   "image": "../art/OP3.png",
+   "aspect": "3:4",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 520,
+   "items": [
+    {
+     "type": "caption",
+     "text": "Inside, the house holds its breath.",
+     "pos": [
+      0.36,
+      0.12
+     ],
+     "max_width": 0.38,
+     "aspect": 3.0
+    }
+   ]
+  },
+  {
+   "id": "OP4",
+   "image": "../art/OP4.png",
+   "aspect": "4:3",
+   "crop": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "width": 1.0,
+   "offset": 0.0,
+   "gap_after": 80,
+   "items": []
+  }
+ ]
+}

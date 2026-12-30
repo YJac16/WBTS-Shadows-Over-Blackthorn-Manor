@@ -73,6 +73,7 @@ export function initUI() {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeBottomMenu();
+                hideMobilePanel();
             }
         });
     }
@@ -276,6 +277,12 @@ export function updateJournal() {
         }
     }
     
+    const menuBadge = document.getElementById('menu-clue-badge');
+    if (menuBadge) {
+        const count = gameState.journalEntries.length;
+        menuBadge.textContent = String(count);
+        menuBadge.hidden = count === 0;
+    }
     updateProfilesSidebar();
 }
 

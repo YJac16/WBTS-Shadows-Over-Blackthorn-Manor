@@ -18,18 +18,25 @@ import {
     showInterrogationResult
 } from './game/ui.js';
 import { loadGame, saveGame, startNewGame, clearSave, hasSave } from './game/save.js';
-import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic } from './game/media.js';
+import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic, assetUrl, playSFX } from './game/media.js';
+import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
+import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
+import { playComic, isComicOpen, showComicCover, hideComicCover } from './game/comics.js';
+
+let uiEpoch = 0;
+let comicSequenceActive = false;
 
 /**
  * Initialize the game — restore save if present, otherwise new run
  */
-function initGame(forceNew = false) {
+async function initGame(forceNew = false) {
     document.body.classList.remove('ending-active');
 
     if (forceNew) {
         startNewGame();
     } else if (!loadGame()) {
         startNewGame();
+        forceNew = true;
     }
 
     if (gameState.gameOver) {
@@ -40,13 +47,29 @@ function initGame(forceNew = false) {
         restartMysteryMusic(gameState.timeRemaining);
     }
 
-    updateUI();
+    if (forceNew && !gameState.gameOver) {
+        showComicCover();
+    }
+
+    await updateUI();
+
+    if (forceNew && !gameState.gameOver) {
+        comicSequenceActive = true;
+        try {
+            await playComic(OPENING_COMIC_ID);
+        } finally {
+            comicSequenceActive = false;
+            hideComicCover();
+        }
+    }
 }
 
 /**
  * Update all UI elements
  */
-function updateUI() {
+async function updateUI() {
+    const epoch = ++uiEpoch;
+
     if (!gameState.activeScenario) {
         showLoadingState();
         return;
@@ -57,6 +80,34 @@ function updateUI() {
     
     if (gameState.gameOver && gameState.ending) {
         clearSave();
+        const comicId = resolveEndingComicId({
+            ending: gameState.ending,
+            scenarioId: gameState.activeScenario?.id || null,
+            autopsyUnlocked: Boolean(gameState.autopsyUnlocked)
+        });
+        if (comicId) {
+            comicSequenceActive = true;
+            showComicCover();
+            let endingRendered = false;
+            try {
+                await playComic(comicId, {
+                    beforeClose: () => {
+                        renderEnding(gameState.ending);
+                        endingRendered = true;
+                    }
+                });
+            } finally {
+                comicSequenceActive = false;
+            }
+            if (epoch !== uiEpoch) {
+                return;
+            }
+            if (!endingRendered) {
+                hideComicCover();
+                renderEnding(gameState.ending);
+            }
+            return;
+        }
         renderEnding(gameState.ending);
         return;
     }
@@ -97,18 +148,20 @@ function showLoadingState() {
 }
 
 function handleAction(action) {
-    if (gameState.gameOver) {
+    if (gameState.gameOver || isComicOpen() || comicSequenceActive) {
         return;
     }
     
     switch (action.type) {
         case 'navigate':
+            playSFX('sfx_door');
             navigateToLocation(action.target);
             saveGame();
             updateUI();
             break;
             
         case 'examine': {
+            playSFX('sfx_paper');
             const examineResult = examineObject(action.target);
             updateStats();
             if (examineResult) {
@@ -152,6 +205,9 @@ function handleAction(action) {
 }
 
 function handleAccusation(suspectId, weaponId) {
+    if (isComicOpen() || comicSequenceActive) {
+        return;
+    }
     processAccusation(suspectId, weaponId);
     clearSave();
     updateUI();
@@ -181,21 +237,52 @@ function showTitleScreen() {
     }
 }
 
-function enterPlay(forceNew) {
+async function enterPlay(forceNew) {
     hideTitleScreen();
-    unlockAndStartMysteryMusic();
-    initGame(forceNew);
-    if (!gameState.gameOver) {
-        restartMysteryMusic(gameState.timeRemaining);
+    if (forceNew) {
+        showComicCover();
     }
+    unlockAndStartMysteryMusic();
+    await initGame(forceNew);
 }
 
 function wireTitleScreen() {
     const beginBtn = document.getElementById('title-begin-btn');
     const continueBtn = document.getElementById('title-continue-btn');
 
+    const overwriteModal = document.getElementById('overwrite-modal');
+    const overwriteCancel = document.getElementById('overwrite-cancel');
+    const overwriteConfirm = document.getElementById('overwrite-confirm');
+
+    const closeOverwrite = () => { if (overwriteModal) overwriteModal.hidden = true; };
+
+    if (overwriteCancel) overwriteCancel.addEventListener('click', closeOverwrite);
+    if (overwriteConfirm) {
+        overwriteConfirm.addEventListener('click', () => {
+            closeOverwrite();
+            enterPlay(true);
+        });
+    }
+    if (overwriteModal) {
+        overwriteModal.addEventListener('click', (e) => {
+            if (e.target === overwriteModal) closeOverwrite();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && overwriteModal && !overwriteModal.hidden) {
+            closeOverwrite();
+        }
+    });
+
     if (beginBtn) {
-        beginBtn.addEventListener('click', () => enterPlay(true));
+        beginBtn.addEventListener('click', () => {
+            if (hasSave() && overwriteModal) {
+                overwriteModal.hidden = false;
+                overwriteCancel?.focus();
+                return;
+            }
+            enterPlay(true);
+        });
     }
 
     if (continueBtn) {
@@ -226,6 +313,10 @@ function startGame() {
     }
     
     try {
+        document.documentElement.style.setProperty('--title-backdrop-url', `url('${assetUrl('/Grand Hall (Opening Scene).jpg')}')`);
+        importSaveFromHash();
+        bindSharedBar();
+        maybeRenderHandoffBanner();
         initUI();
         wireTitleScreen();
         showTitleScreen();
