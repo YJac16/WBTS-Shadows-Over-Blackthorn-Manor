@@ -151,8 +151,11 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         glideRaf = requestAnimationFrame(step);
     }
 
+    let edgeGuard = 0;   // touches that start this close to a screen edge are left to the browser (iOS edge swipe back)
+    let touchStart = null;
     function onPointerDown(e) {
         if (!enabled || pointerId !== null) return;
+        if (e.pointerType === 'touch' && edgeGuard && (e.clientX < edgeGuard || e.clientX > window.innerWidth - edgeGuard)) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         pointerId = e.pointerId;
         startX = lastX = e.clientX;
@@ -230,10 +233,42 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         else if (e.key === 'ArrowRight') { e.preventDefault(); panBy(-KEY_STEP_PX); }
     }
 
+    // A sideways finger move that starts on the stage pans the picture and must never scroll or navigate the page
+    const onTouchStart = (e) => {
+        const t = e.touches[0];
+        touchStart = t && enabled && !(edgeGuard && (t.clientX < edgeGuard || t.clientX > window.innerWidth - edgeGuard)) ? { x: t.clientX, y: t.clientY } : null;
+    };
+    const onTouchMove = (e) => {
+        if (!touchStart || !enabled) return;
+        const t = e.touches[0];
+        if (!t) return;
+        const dx = Math.abs(t.clientX - touchStart.x);
+        const dy = Math.abs(t.clientY - touchStart.y);
+        if (dx > 6 && dx > dy && e.cancelable) e.preventDefault();
+    };
+    viewport.addEventListener('touchstart', onTouchStart, { passive: true });
+    viewport.addEventListener('touchmove', onTouchMove, { passive: false });
     const onPointerUp = (e) => endGesture(e, false);
     const onPointerCancel = (e) => endGesture(e, true);
     const onDragStart = (e) => e.preventDefault(); // stop the browser's native image drag
-    const onResize = () => layout({ keepPosition: true });
+    // Mobile Safari moves its toolbars without always sending a timely resize, and reports the new height late:
+    // re-measure on every signal (window, visualViewport, orientation, the frame's own size) and once more shortly after.
+    let settleTimers = [];
+    const relayout = () => layout({ keepPosition: true });
+    const onResize = () => {
+        relayout();
+        requestAnimationFrame(relayout);
+        settleTimers.forEach(clearTimeout);
+        settleTimers = [120, 400].map((ms) => setTimeout(relayout, ms));
+    };
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => relayout());
+        resizeObserver.observe(viewport);
+    }
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (vv) vv.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
 
     viewport.addEventListener('pointerdown', onPointerDown);
     viewport.addEventListener('pointermove', onPointerMove);
@@ -269,6 +304,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         panBy,
         /** Jump the view to an offset (clamped to the allowed range). */
         setX(v) { x = clamp(v); apply(); },
+        setEdgeGuard(px) { edgeGuard = Math.max(0, Number(px) || 0); },
         get x() { return x; },
         get min() { return minX; },
         get lo() { return lo; },
@@ -285,6 +321,10 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
             viewport.removeEventListener('keydown', onKeyDown);
             viewport.removeEventListener('dragstart', onDragStart);
             window.removeEventListener('resize', onResize);
+            window.removeEventListener('orientationchange', onResize);
+            if (vv) vv.removeEventListener('resize', onResize);
+            if (resizeObserver) resizeObserver.disconnect();
+            settleTimers.forEach(clearTimeout);
         }
     };
 }

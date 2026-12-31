@@ -46,7 +46,7 @@ export function initUI() {
     document.addEventListener('layout-mode-change', () => {
         const stageImage = document.getElementById('room-stage-image');
         if (!stageImage || !gameState.activeScenario) return;
-        const list = getRoomBackgrounds(gameState.currentLocation || 'grandHall', document.body.classList.contains('ls'));
+        const list = getRoomBackgrounds(gameState.currentLocation || 'grandHall', document.body.classList.contains('ls') || document.body.classList.contains('pp'));
         if (list[0] && !stageImage.src.endsWith(list[0].split('/').slice(-1)[0])) {
             let next = 1;
             stageImage.onerror = () => { if (next < list.length) stageImage.src = list[next++]; };
@@ -200,7 +200,7 @@ export function renderScene(sceneData) {
     const description = sceneData?.description
         || 'You stand in the grand hall of Blackthorn Manor. The storm rages outside, and you know there is no escape until morning. Charles Blackthorn lies dead in his study. Someone in this house is the killer.';
     const roomId = gameState.currentLocation || 'grandHall';
-    const backgrounds = getRoomBackgrounds(roomId, document.body.classList.contains('ls'));
+    const backgrounds = getRoomBackgrounds(roomId, document.body.classList.contains('ls') || document.body.classList.contains('pp'));
     const roomImage = backgrounds[0] || null;
 
     if (narrative) {

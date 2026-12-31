@@ -371,6 +371,15 @@ export function renderHotspots(layer, roomId, actions, onAction) {
         }
         button.appendChild(label);
 
+        // press feedback: a brief glow the moment a finger or mouse goes down, before the action fires
+        const press = () => button.classList.add('is-pressed');
+        const release = () => setTimeout(() => button.classList.remove('is-pressed'), 220);
+        button.addEventListener('pointerdown', press);
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => button.addEventListener(t, release));
+        if (figureEl) {
+            figureEl.addEventListener('pointerdown', press);
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => figureEl.addEventListener(t, release));
+        }
         button.addEventListener('click', () => onAction(action, button));
         if (figureEl) {
             figureEl.addEventListener('click', () => button.click()); // tapping the person talks to them
@@ -410,4 +419,15 @@ export function figureAnchor(roomId, actions) {
         if (range <= 0) return 0;
         return (((fig.y / 100) * worldH) - (vh - FEET_CLEARANCE_PX)) / range;
     };
+}
+
+/** A gentle one-time shimmer on objects not yet examined, when a room is entered (about a second, staggered). */
+export function shimmerHotspots(layer) {
+    if (!layer || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const spots = [...layer.querySelectorAll('.hotspot:not(.is-done):not(.hotspot--talk)')];
+    spots.forEach((el, i) => {
+        el.style.setProperty('--shimmer-delay', `${i * 140}ms`);
+        el.classList.add('is-shimmer');
+        setTimeout(() => el.classList.remove('is-shimmer'), 1500 + i * 140);
+    });
 }

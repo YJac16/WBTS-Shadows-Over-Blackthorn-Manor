@@ -11,7 +11,7 @@
  */
 
 import { createPan } from './pan.js';
-import { renderHotspots, roomConfig, figureAnchor, figureSpots, shortNavLabel, layoutBubbles } from './hotspots.js';
+import { renderHotspots, roomConfig, figureAnchor, figureSpots, shortNavLabel, layoutBubbles, shimmerHotspots } from './hotspots.js';
 
 const DEFAULT_ANCHOR_Y = 0.45;
 const BUBBLE_ROOM_PX = 36;
@@ -36,6 +36,21 @@ export function isLandscapeLayout() {
     return document.body.classList.contains('ls');
 }
 
+/** Both layouts that show the room panorama with panning, figures and hotspots (landscape, and portrait phones). */
+export function isPanLayout() {
+    return document.body.classList.contains('ls') || document.body.classList.contains('pp');
+}
+
+/**
+ * Which layout to use. Landscape (full-bleed stage) is used for landscape windows and for EVERY desktop or
+ * tablet: a mouse or fine pointer, or a window wider than a phone, never falls back to portrait, however tall
+ * or narrow the window is. Only a phone held upright gets the portrait layout (panorama in a top stage).
+ */
+function wantsLandscape() {
+    const m = (q) => window.matchMedia(q).matches;
+    return m('(orientation: landscape)') || m('(hover: hover) and (pointer: fine)') || window.innerWidth > 768;
+}
+
 function legacyForced() {
     try {
         return new URLSearchParams(window.location.search).get('legacy') === '1';
@@ -45,10 +60,19 @@ function legacyForced() {
 }
 
 function applyMode() {
-    const on = Boolean(mq && mq.matches) && !legacyForced();
+    const legacy = legacyForced();
+    const on = wantsLandscape() && !legacy;
+    const portraitPan = !on && !legacy;
     const was = isLandscapeLayout();
+    const wasPP = document.body.classList.contains('pp');
     document.body.classList.toggle('ls', on);
-    if (pan) pan.setEnabled(on);
+    document.body.classList.toggle('pp', portraitPan);
+    if (pan && (on !== was || portraitPan !== wasPP)) { pan.setEnabled(on || portraitPan); pan.setEdgeGuard(portraitPan ? 24 : 0); }
+    if (portraitPan && !wasPP) {
+        // the panorama stage height follows the real visible height (Safari toolbars) in portrait
+        setViewportVars();
+        if (lastSync) syncLandscapeChoices(...lastSync);
+    }
     if (on !== was) {
         document.dispatchEvent(new CustomEvent('layout-mode-change'));
         restoreNavButtons(!on);
@@ -69,6 +93,11 @@ function setHintFor(pointerType) {
 function updateHintText() {
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     setHintFor(coarse ? 'touch' : 'mouse');
+}
+
+function setViewportVars() {
+    const vv = window.visualViewport;
+    document.documentElement.style.setProperty('--vvh', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
 }
 
 function bindHintListeners() {
@@ -140,7 +169,7 @@ export function initLandscape() {
     // People in the room never go behind the story panel or the room buttons: the swipe range
     // is cut down so each figure (and its name plate) stays inside the clear part of the screen.
     pan.setLimits(({ vw, worldW, worldH }) => {
-        if (!isLandscapeLayout()) return null;
+        if (!isLandscapeLayout()) return null; // portrait: the action list below always reaches every object, so the full range is kept
         const cfgNow = roomConfig(currentRoomIdForPan());
         const keep = (cfgNow && cfgNow.keepVisible) || null; // { x, halfW } in percent of the image
         if (!keep) return null;
@@ -172,10 +201,11 @@ export function initLandscape() {
         });
     }
 
-    mq = window.matchMedia('(orientation: landscape)');
+    mq = window.matchMedia('(orientation: landscape), (hover: hover) and (pointer: fine)');
     const onChange = () => applyMode();
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);
+    window.addEventListener('resize', onChange); // a desktop window resized across the phone-width line
     applyMode();
     bindHintListeners();
 
@@ -191,7 +221,17 @@ export function initLandscape() {
     }
 
     // Keep fullscreen-ish sizing correct as mobile browser chrome moves
-    window.addEventListener('orientationchange', () => setTimeout(() => pan.layout(), 250));
+    const syncViewport = () => {
+        setViewportVars();
+        applyMode();
+        pan.layout();
+        layoutBubbles(layerEl);
+        scheduleLabelFlip();
+        updatePanelToggle();
+    };
+    syncViewport();
+    ['resize', 'orientationchange'].forEach((ev) => window.addEventListener(ev, () => { syncViewport(); setTimeout(syncViewport, 250); }));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { syncViewport(); setTimeout(syncViewport, 250); });
 }
 
 /**
@@ -209,7 +249,7 @@ function scheduleLabelFlip() {
     requestAnimationFrame(() => { flipQueued = false; flipLabels(); });
 }
 function flipLabels() {
-    if (!layerEl || !isLandscapeLayout()) return;
+    if (!layerEl || !isPanLayout()) return;
     const nav = document.getElementById('room-nav');
     const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
     const bottomRight = document.querySelector('.bottom-right');
@@ -317,7 +357,7 @@ function updatePanelToggle() {
     const panel = document.getElementById('scene-scroll');
     const pr = panel && panel.getClientRects().length > 0 ? panel.getBoundingClientRect() : null;
     const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
-    if (collapsed && pr) { // the chip strip hangs at the top: put the handle under it
+    if (collapsed && pr && !document.body.classList.contains('chips-bottom')) { // the chip strip hangs at the top: put the handle under it
         toggleEl.style.top = `${Math.round(pr.bottom + 4)}px`;
         toggleEl.style.bottom = 'auto';
     } else {
@@ -331,7 +371,20 @@ const navShown = () => { const n = document.getElementById('room-nav'); return B
  * Choose the opening view that leaves the most hotspots and faces clear of the story panel and the
  * room buttons. Runs when a room opens and again as its art and figures load, until the player pans.
  */
+/** Portrait: open the view on the person standing in the room (or the middle of the picture). */
+function framePortrait() {
+    if (!pan || userPanned) return;
+    const fig = figuresNow[0];
+    const world = document.getElementById('pan-world');
+    const frame = document.querySelector('.room-stage-frame');
+    if (!fig || !world || !frame) return;
+    const target = -((fig.x / 100) * world.offsetWidth - frame.clientWidth / 2);
+    pan.setX(Math.min(pan.hi, Math.max(pan.lo, target)));
+    scheduleLabelFlip();
+}
+
 function autoFrame() {
+    if (document.body.classList.contains('pp')) { framePortrait(); return; }
     if (!pan || !isLandscapeLayout() || userPanned) return;
     if (!panelUserToggled) document.body.classList.remove('panel-collapsed'); // measure with the panel open
     const panel = document.getElementById('scene-scroll');
@@ -376,11 +429,37 @@ function autoFrame() {
     let best = search(pr);
     let fold = false;
     if (!panelUserToggled && pr && best && best.clear < targets.length) {
-        const free = search(null);
+        // folded: the chip strip (top-left, one row per leftover action) still takes a little room
+        const chips = document.querySelectorAll('#choices-container .choice-button:not(.is-hotspot-covered)').length;
+        const rootStyle = getComputedStyle(document.documentElement);
+        const stripW = Math.max(150, window.innerWidth / 2 - 170) + 14;
+        const stripH = Math.min(130, chips * 39);
+        const topY = (parseFloat(rootStyle.getPropertyValue('--ls-top-h')) || 34) + 8;
+        const hudH = parseFloat(rootStyle.getPropertyValue('--ls-hud-h')) || 44;
+        let free = null;
+        if (!chips) free = search(null);
+        else {
+            // the chip strip hangs top-left or, when that is worse, bottom-left: take whichever frees more
+            const atTop = search({ left: 0, right: stripW, top: topY, bottom: topY + stripH });
+            const atBottom = search({ left: 0, right: stripW, top: window.innerHeight - hudH - 2 - stripH, bottom: window.innerHeight - hudH - 2 });
+            free = atBottom && (!atTop || atBottom.clear > atTop.clear) ? atBottom : atTop;
+        }
         if (free && free.clear > best.clear) { best = free; fold = true; }
     }
     if (best && Math.abs(best.cand - base) > 1) pan.setX(best.cand);
     if (!panelUserToggled) document.body.classList.toggle('panel-collapsed', fold);
+    // folded: the chip strip hangs top-left; if that would sit on an active object or a face, drop it to the bottom-left
+    document.body.classList.remove('chips-bottom');
+    const strip = document.body.classList.contains('panel-collapsed') ? document.getElementById('scene-scroll') : null;
+    if (strip && strip.getClientRects().length > 0) {
+        const sb = strip.getBoundingClientRect();
+        const dx = pan.x - base; // targets were measured before the view moved
+        const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
+        const topBox = { left: sb.left, right: sb.right, top: sb.top, bottom: sb.bottom };
+        const bottomBox = { left: sb.left, right: sb.right, bottom: window.innerHeight - hud - 2, top: window.innerHeight - hud - 2 - sb.height };
+        const count = (box) => targets.filter((t) => hit(box, t.cx + dx, t.cy, t.r, t.ry)).length;
+        if (count(bottomBox) < count(topBox)) document.body.classList.add('chips-bottom');
+    }
     updatePanelToggle();
     flipLabels();
 }
@@ -411,7 +490,11 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
         btn.classList.toggle('is-hotspot-covered', covered.has(btn.dataset.actionId));
     });
 
-    if (!isLandscapeLayout() || !navEl) { if (needReset && pan) pan.reset(); return; }
+    if (!isLandscapeLayout() || !navEl) {
+        // portrait: the action list stays below the stage; only the panorama, figures and hotspots live above
+        if (needReset && pan) { pan.reset(); framePortrait(); shimmerHotspots(layerEl); }
+        return;
+    }
 
     navEl.innerHTML = '';
     const actionById = new Map((actions || []).map((a) => [a.id, a]));
@@ -440,13 +523,13 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
     }
     mapBtn.hidden = navEl.children.length === 0;
     navEl.hidden = navEl.children.length === 0;
-    if (needReset && pan) { pan.reset(); autoFrame(); }
+    if (needReset && pan) { pan.reset(); autoFrame(); shimmerHotspots(layerEl); }
     else if (pan) pan.layout({ keepPosition: true });
 }
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
-    document.body.classList.remove('panel-collapsed');
+    document.body.classList.remove('panel-collapsed', 'chips-bottom');
     if (toggleEl) toggleEl.hidden = true;
     const mb = document.getElementById('room-nav-map');
     if (mb) mb.hidden = true;

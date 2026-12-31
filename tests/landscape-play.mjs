@@ -153,9 +153,9 @@ async function testPan(page, input, vp) {
     assert.ok(x1 >= minX && x1 <= maxX, `pan must stay inside [${minX}, ${maxX}], got ${x1}`);
 
     // hard clamp at both edges
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
     assert.equal(await waitSettled(page), maxX, 'left edge clamp');
     await input.drag(vw * 0.65, y, vw * 0.05, y);
     await input.drag(vw * 0.65, y, vw * 0.05, y);
@@ -231,7 +231,9 @@ async function testRotateRoundTrip(page, input, vp) {
     assert.ok(navCount >= 1, 'room buttons start in the right-edge column');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
-    assert.equal(await page.locator('body.ls').count(), 0, 'portrait leaves landscape mode');
+    const desktopPointer = await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
+    // a phone held upright gets the portrait stage; a desktop (mouse) window never falls back to portrait
+    assert.equal(await page.locator('body.ls').count(), desktopPointer ? 1 : 0, desktopPointer ? 'desktop keeps the landscape layout in a tall window' : 'portrait leaves landscape mode');
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(500); // no action in between: the layout must restore by itself
     assert.equal(await page.locator('body.ls').count(), 1, 'landscape mode is back');
@@ -366,9 +368,15 @@ async function tapAction(page, input, vp, actionId, type) {
             if (okPos && !underPanel2) {
                 await waitSettled(page);
                 const box2 = await ring.boundingBox();
-                const cx = box2.x + box2.width / 2, cy = box2.y + box2.height / 2;
-                const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'other',
-                    [cx, cy]);
+                // tap the centre of the painted box; where a neighbouring object overlaps it, any point that is its own
+                const probe = (fx, fy) => [box2.x + box2.width * fx, box2.y + box2.height * fy];
+                let [cx, cy] = probe(0.5, 0.5);
+                let top = 'other';
+                for (const [fx, fy] of [[0.5, 0.5], [0.5, 0.75], [0.75, 0.75], [0.25, 0.75], [0.75, 0.5], [0.25, 0.5], [0.5, 0.25], [0.75, 0.25], [0.25, 0.25]]) {
+                    const [px, py] = probe(fx, fy);
+                    top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'other', [px, py]);
+                    if (top === actionId) { cx = px; cy = py; break; }
+                }
                 if (top === actionId) {
                     await input.tapAt(cx, cy);
                     if (type !== 'navigate' && !(await page.waitForSelector('#modal-overlay.result-open', { timeout: 900 }).catch(() => null))) {
