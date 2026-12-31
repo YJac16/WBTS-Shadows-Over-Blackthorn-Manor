@@ -144,3 +144,26 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 - `go_kitchen` ("Return to Kitchen"): 786,246,972,908 tap 878,560
 - `examine_chest` ("Examine the chest of drawers"): 318,568,752,996 tap 530,760
 - `examine_window` ("Look out the window"): 1406,186,1594,444 tap 1500,320
+
+## Medical Room
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `medicalRoom.jpg` — source JPEG
+- `medicalRoom.webp` — high-quality WebP copy of the same image
+- `medicalRoom-hotspots.json` — hotspot boxes and tap points
+
+The current Medical Room view still loads `public/Medical Room (Doctor Narrative).jpg` through `room_medicalRoom` in `game/media.js`. Leave that older file in place. Point the landscape Medical Room view at `rooms/medicalRoom.jpg` or `rooms/medicalRoom.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Medical Room hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_corridor` ("Return to Corridor"): 575,140,750,770 tap 660,460
+- `examine_medical_supplies` ("Examine medical supplies", glass cabinet on the back wall): 1630,265,1965,740 tap 1800,470
+- `examine_medical_bag` ("Examine the medical bag", table on the right): 2405,605,2590,735 tap 2495,670

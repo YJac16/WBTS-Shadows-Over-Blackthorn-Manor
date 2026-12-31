@@ -1,0 +1,69 @@
+{
+  "room": "medicalRoom",
+  "image": "rooms/medicalRoom.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "game/scenes.js medicalRoom block",
+  "hotspots": [
+    {
+      "id": "go_corridor",
+      "label": "Return to Corridor",
+      "type": "exit",
+      "painted": "closed wooden door on the left wall, beside the iron bed",
+      "box": [
+        575,
+        140,
+        750,
+        770
+      ],
+      "tap": [
+        660,
+        460
+      ]
+    },
+    {
+      "id": "examine_medical_supplies",
+      "object": "medical_supplies",
+      "label": "Examine medical supplies",
+      "painted": "glass-fronted wooden cabinet of bottles and jars on the back wall, right of the arched window",
+      "box": [
+        1630,
+        265,
+        1965,
+        740
+      ],
+      "tap": [
+        1800,
+        470
+      ]
+    },
+    {
+      "id": "examine_medical_bag",
+      "object": "medical_bag",
+      "label": "Examine the medical bag",
+      "painted": "leather medical bag on the wooden table at the right, beside papers and a candle",
+      "box": [
+        2405,
+        605,
+        2590,
+        735
+      ],
+      "tap": [
+        2495,
+        670
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "open floorboards in the centre, between the bed and the supply cabinet"
+  },
+  "notes": "No people. Keep x 2780-3072 free for the landscape room buttons."
+}
