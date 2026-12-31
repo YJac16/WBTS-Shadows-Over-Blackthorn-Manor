@@ -8,7 +8,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { chromium, webkit, devices } from 'playwright';
+import { createRequire } from 'node:module';
+
+const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
+let pw;
+try {
+  pw = await import('playwright');
+} catch {
+  pw = require('playwright');
+}
+const { chromium, webkit, devices } = pw.chromium ? pw : pw.default;
 
 const BASE = process.env.COMIC_BASE_URL || 'http://127.0.0.1:4173/play/blackthorn/';
 
@@ -45,7 +54,7 @@ async function comicState(page) {
     const hallButton = document.querySelector('#choices-container .choice-button');
     return {
       open: Boolean(overlay && !overlay.hidden),
-      scrollTop: scroller ? scroller.scrollTop : null,
+      scrollLeft: scroller ? scroller.scrollLeft : null,
       firstSrc: first?.getAttribute('src') || '',
       hallVisible: Boolean(hallButton && hallButton.offsetParent !== null),
       inert: document.getElementById('app')?.hasAttribute('inert') || false
@@ -68,7 +77,7 @@ async function scrollComicToEnd(page) {
     const scroller = document.getElementById('comic-scroller');
     const btn = document.getElementById('comic-continue-btn');
     return scroller && btn && !btn.classList.contains('is-pending')
-      && scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 2;
+      && scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 2;
   }, null, { timeout: 8000 });
 }
 
@@ -78,7 +87,15 @@ async function continueComic(page) {
 }
 
 async function clickChoice(page, text) {
-  await page.locator('#choices-container .choice-button', { hasText: text }).first().click();
+  // Landscape moves room buttons into #room-nav with short labels; the full text is kept in data-full-text.
+  const handle = await page.evaluateHandle((wanted) => {
+    const buttons = Array.from(document.querySelectorAll('#choices-container .choice-button, #room-nav .choice-button, #hotspot-layer .hotspot'));
+    return buttons.find((b) => (b.dataset.fullText || b.getAttribute('aria-label') || b.textContent || '').includes(wanted)
+      && (b.offsetParent !== null || b.classList.contains('hotspot'))) || null;
+  }, text);
+  const el = handle.asElement();
+  if (!el) throw new Error(`No visible choice containing "${text}"`);
+  await el.click();
 }
 
 async function closeModal(page) {
@@ -109,7 +126,7 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-01');
   let state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: opening comic should start at the top`);
+  assert.equal(state.scrollLeft, 0, `${label}: opening comic should start at the top`);
 
   await page.waitForFunction(() => document.querySelector('#comic-column img')?.getAttribute('src'));
   await scrollComicToEnd(page);
@@ -181,7 +198,7 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-10');
   state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: ending comic opened at scrollTop ${state.scrollTop}, expected 0`);
+  assert.equal(state.scrollLeft, 0, `${label}: ending comic opened at scrollLeft ${state.scrollLeft}, expected 0`);
   assert.match(state.firstSrc, /\/comics\/cs-10\/01\.webp/);
 
   await scrollComicToEnd(page);
@@ -191,11 +208,24 @@ async function runViewport(browserType, contextOptions, label) {
   await page.locator('#title-begin-btn').click();
   await waitForComic(page, 'cs-01');
   state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: next opening comic opened at scrollTop ${state.scrollTop}, expected 0`);
+  assert.equal(state.scrollLeft, 0, `${label}: next opening comic opened at scrollLeft ${state.scrollLeft}, expected 0`);
 
   await browser.close();
 }
 
-await runViewport(chromium, { viewport: { width: 1280, height: 800 } }, 'desktop');
-await runViewport(webkit, { ...devices['iPhone 12'], viewport: { width: 390, height: 844 } }, 'phone');
+async function runPhone() {
+  // Phones are landscape now. Prefer WebKit (real iOS engine); fall back to Chromium where it isn't installed.
+  const phone = { ...devices['iPhone 12 landscape'], viewport: { width: 844, height: 390 } };
+  try {
+    await runViewport(webkit, phone, 'phone landscape (webkit)');
+  } catch (err) {
+    if (!/Executable doesn't exist|browserType\.launch/.test(String(err.message))) throw err;
+    console.warn('WebKit not installed; running the phone-landscape check in Chromium.');
+    const { defaultBrowserType, ...rest } = phone;
+    await runViewport(chromium, rest, 'phone landscape (chromium)');
+  }
+}
+
+await runViewport(chromium, { viewport: { width: 1280, height: 720 } }, 'desktop');
+await runPhone();
 console.log('Comic session reset checks passed on desktop and phone.');

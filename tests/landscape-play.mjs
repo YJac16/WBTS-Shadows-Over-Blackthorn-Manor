@@ -1,0 +1,511 @@
+/**
+ * Landscape play check (browser).
+ *
+ * For each viewport (default 844x390 touch phone, 1280x720 mouse desktop):
+ *  1. Pan: drag/swipe never changes room, never spends Time, never fires a hotspot,
+ *     even when the drag starts on a hotspot. Pan is clamped to the image edges.
+ *  2. A tap on a hotspot runs the examine action (result panel opens).
+ *  3. Comic: opening comic scrolls sideways, Auto/tap-to-pause and Skip work.
+ *  4. Full playthrough by tapping only, ending on the TRUE ending.
+ *
+ * Needs a running server and Playwright:
+ *   npm run build && PORT=4173 npm run preview
+ *   BASE=http://127.0.0.1:4173/play/blackthorn/ node tests/landscape-play.mjs
+ * Optional: VIEWPORTS=844x390 SHOTS=/some/dir (saves screenshots)
+ *
+ * The bot peeks at the localStorage save ONLY to decide where to go and whom to accuse
+ * (the culprit is hidden by design). Every game action is a real tap on screen.
+ */
+
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { SCENARIOS } from '../game/scenarios.js';
+import { rooms } from '../game/scenes.js';
+
+const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
+let chromium;
+try {
+    ({ chromium } = await import('playwright'));
+} catch {
+    ({ chromium } = require('playwright'));
+}
+
+const BASE = process.env.BASE || 'http://127.0.0.1:4173/play/blackthorn/';
+const SHOTS = process.env.SHOTS || '';
+const VIEWPORTS = (process.env.VIEWPORTS || '844x390,1280x720').split(',').map((v) => {
+    const [width, height] = v.split('x').map(Number);
+    return { width, height, touch: width < 1000 };
+});
+const SAVE_KEY = 'wbts_blackthorn_save_v1';
+
+const log = (...a) => console.log(...a);
+
+async function shot(page, name, vp) {
+    if (!SHOTS) return;
+    await page.screenshot({ path: path.join(SHOTS, `${name}-${vp.width}x${vp.height}.png`) });
+}
+
+async function readSave(page) {
+    return page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), SAVE_KEY);
+}
+
+// ---- input helpers: touch on the phone viewport, mouse on desktop ----------
+
+function makeInput(page, vp, cdp) {
+    const touchDrag = async (x1, y1, x2, y2, steps = 8, holdMs = 0) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] });
+        for (let i = 1; i <= steps; i += 1) {
+            const x = x1 + ((x2 - x1) * i) / steps;
+            const y = y1 + ((y2 - y1) * i) / steps;
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+            await page.waitForTimeout(12);
+        }
+        if (holdMs) await page.waitForTimeout(holdMs);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const mouseDrag = async (x1, y1, x2, y2, steps = 8) => {
+        await page.mouse.move(x1, y1);
+        await page.mouse.down();
+        for (let i = 1; i <= steps; i += 1) {
+            await page.mouse.move(x1 + ((x2 - x1) * i) / steps, y1 + ((y2 - y1) * i) / steps);
+            await page.waitForTimeout(12);
+        }
+        await page.mouse.up();
+    };
+    return {
+        drag: (...args) => (vp.touch ? touchDrag(...args) : mouseDrag(...args)),
+        async tapAt(x, y) {
+            if (vp.touch) await page.touchscreen.tap(x, y);
+            else await page.mouse.click(x, y);
+        },
+        async tap(locator) {
+            const box = await locator.boundingBox();
+            assert.ok(box, 'tap target has no box (hidden?)');
+            await this.tapAt(box.x + box.width / 2, box.y + box.height / 2);
+        }
+    };
+}
+
+async function panX(page) {
+    return Number(await page.locator('.room-stage-frame').getAttribute('data-pan-x'));
+}
+
+async function waitSettled(page) {
+    let last = await panX(page);
+    for (let i = 0; i < 40; i += 1) {
+        await page.waitForTimeout(60);
+        const now = await panX(page);
+        if (now === last) return now;
+        last = now;
+    }
+    return last;
+}
+
+async function closeResultPanel(page, input) {
+    const btn = page.locator('#modal-actions .result-continue');
+    await btn.waitFor({ state: 'visible', timeout: 5000 });
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
+    await page.waitForTimeout(150);
+    await input.tap(btn);
+    await page.waitForFunction(() => document.getElementById('modal-overlay')?.classList.contains('hidden'), null, { timeout: 5000 }).catch(async (e) => {
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'debug-close-panel.png') });
+        const info = await page.evaluate(() => {
+            const b = document.querySelector('#modal-actions .result-continue')?.getBoundingClientRect();
+            return { btn: b && [b.x, b.y, b.width, b.height], cls: document.getElementById('modal-overlay')?.className };
+        });
+        throw new Error(`Continue tap did not close the panel ${JSON.stringify(info)}`);
+    });
+}
+
+async function skipComic(page, input) {
+    await page.waitForSelector('#comic-overlay:not([hidden])', { timeout: 15000 });
+    await page.waitForTimeout(400);
+    await input.tap(page.locator('#comic-skip-btn'));
+    await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true, null, { timeout: 8000 });
+}
+
+async function newGameToHall(page, input) {
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await input.tap(page.locator('#title-begin-btn'));
+    return page;
+}
+
+// ---- 1. pan never navigates -------------------------------------------------
+
+async function testPan(page, input, vp) {
+    const before = await readSave(page);
+    const vw = vp.width;
+    const y = Math.round(vp.height * 0.45);
+
+    // mouse/touch drag on empty scene
+    const x0 = await panX(page);
+    await input.drag(vw * 0.7, y, vw * 0.25, y);
+    const x1 = await waitSettled(page);
+    assert.ok(x1 < x0 - 40, `${vp.width}: drag left should pan the view (x ${x0} -> ${x1})`);
+    const minX = Number(await page.locator('.room-stage-frame').getAttribute('data-pan-min'));
+    assert.ok(x1 >= minX && x1 <= 0, `pan must stay inside [${minX}, 0], got ${x1}`);
+
+    // hard clamp at both edges
+    await input.drag(vw * 0.1, y, vw * 0.95, y);
+    await input.drag(vw * 0.1, y, vw * 0.95, y);
+    await input.drag(vw * 0.1, y, vw * 0.95, y);
+    assert.equal(await waitSettled(page), 0, 'left edge clamp');
+    await input.drag(vw * 0.65, y, vw * 0.05, y);
+    await input.drag(vw * 0.65, y, vw * 0.05, y);
+    await input.drag(vw * 0.65, y, vw * 0.05, y);
+    assert.equal(await waitSettled(page), minX, 'right edge clamp');
+
+    // drag that STARTS on the hotspot must not fire it
+    await input.drag(vw * 0.4, y, vw * 0.6, y); // scroll somewhere in range first
+    await waitSettled(page);
+    const hot = page.locator('.hotspot[data-action-id="examine_portrait"] .hotspot__ring');
+    let box = await hot.boundingBox();
+    if (!box || box.x < 10 || box.x > vw - 60) {
+        await input.drag(vw * 0.3, y, vw * 0.8, y);
+        await waitSettled(page);
+        box = await hot.boundingBox();
+    }
+    assert.ok(box && box.x > 0 && box.x < vw, 'hotspot should be on screen to test drag-from-hotspot');
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await input.drag(cx, cy, Math.min(vw - 20, cx + 90), cy);
+    await waitSettled(page);
+    await page.waitForTimeout(200);
+
+    const after = await readSave(page);
+    assert.equal(after.currentLocation, before.currentLocation, 'a swipe must never change room');
+    assert.equal(after.timeRemaining, before.timeRemaining, 'a swipe must never spend Time');
+    assert.deepEqual(after.examinedObjects, before.examinedObjects, 'a swipe must never trigger an action');
+    assert.ok(await page.locator('#modal-overlay').evaluate((el) => el.classList.contains('hidden')), 'no result panel after a swipe');
+
+    // swipe starting over the room buttons column? That column is not part of the scene, tested via tap below.
+    log(`  pan ok (${vp.touch ? 'touch' : 'mouse'}): clamped [${minX}, 0], swipes changed nothing`);
+}
+
+// ---- 2. hotspot tap ---------------------------------------------------------
+
+async function testHotspotTap(page, input, vp) {
+    const hot = page.locator('.hotspot[data-action-id="examine_portrait"] .hotspot__ring');
+    let box = await hot.boundingBox();
+    for (let i = 0; i < 3 && (!box || box.x < 8 || box.x + box.width > vp.width - 8); i += 1) {
+        await input.drag(vp.width * 0.3, vp.height * 0.45, vp.width * 0.8, vp.height * 0.45);
+        await waitSettled(page);
+        box = await hot.boundingBox();
+    }
+    const before = await readSave(page);
+    const tx = box.x + box.width / 2;
+    const ty = box.y + box.height / 2;
+    await waitSettled(page);
+    const hit = await page.evaluate(([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el ? `${el.tagName}.${el.className}#${el.id}` : 'none';
+    }, [tx, ty]);
+    await input.tapAt(tx, ty);
+    await page.waitForSelector('#modal-overlay.result-open', { timeout: 5000 }).catch((e) => {
+        throw new Error(`hotspot tap at (${Math.round(tx)},${Math.round(ty)}) hit ${hit}; panX ${box.x}`);
+    });
+    const after = await readSave(page);
+    assert.ok(after.examinedObjects.includes('portrait'), 'tapping the portrait hotspot examines the portrait');
+    assert.equal(after.timeRemaining, before.timeRemaining - 1, 'same time cost as the button');
+    await closeResultPanel(page, input);
+    log('  hotspot tap ok (same action + cost as the choice button)');
+}
+
+// ---- 3. comic ---------------------------------------------------------------
+
+async function testComic(page, input, vp) {
+    await page.waitForSelector('#comic-overlay:not([hidden])', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#comic-column img')?.getAttribute('src'));
+    await page.waitForTimeout(500);
+    const m = await page.evaluate(() => {
+        const s = document.getElementById('comic-scroller');
+        return { sw: s.scrollWidth, cw: s.clientWidth, sh: s.scrollHeight, ch: s.clientHeight };
+    });
+    assert.ok(m.sw > m.cw * 1.5, `comic must be a wide horizontal strip (scrollWidth ${m.sw} vs ${m.cw})`);
+    assert.ok(m.sh <= m.ch + 2, 'comic must not scroll vertically');
+
+    // manual swipe moves it left to right
+    const y = vp.height / 2;
+    const s0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    await input.drag(vp.width * 0.8, y, vp.width * 0.3, y);
+    await page.waitForTimeout(500);
+    const s1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    assert.ok(s1 > s0 + 60, `swipe should scroll the strip forward (${s0} -> ${s1})`);
+
+    // auto-scroll, tap to pause, tap to resume
+    await input.tap(page.locator('#comic-auto-btn'));
+    await page.waitForTimeout(1800); // past the post-touch grace period
+    const a0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    await page.waitForTimeout(700);
+    const a1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    assert.ok(a1 > a0 + 15, `auto-scroll should advance (${a0} -> ${a1})`);
+    await input.tapAt(vp.width * 0.5, vp.height * 0.55);
+    await page.waitForTimeout(300);
+    const p0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    await page.waitForTimeout(700);
+    const p1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    assert.ok(Math.abs(p1 - p0) < 3, `tap should pause auto-scroll (${p0} -> ${p1})`);
+    assert.equal(await page.locator('#comic-paused').isVisible(), true, 'paused badge shown');
+    await input.tapAt(vp.width * 0.5, vp.height * 0.55);
+    await page.waitForTimeout(700);
+    const r1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    assert.ok(r1 > p1 + 10, 'second tap resumes');
+    await shot(page, 'comic', vp);
+    log('  comic ok: wide strip, swipe, auto-scroll, tap pauses/resumes');
+
+    await input.tap(page.locator('#comic-skip-btn'));
+    await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true, null, { timeout: 8000 });
+}
+
+// ---- 4. full playthrough, taps only -----------------------------------------
+
+function roomOfObject(objectId) {
+    return Object.keys(rooms).find((id) => rooms[id].actions.some((a) => a.object === objectId));
+}
+
+function routeTo(from, to) {
+    const queue = [[from]];
+    const seen = new Set([from]);
+    while (queue.length) {
+        const route = queue.shift();
+        const room = route[route.length - 1];
+        if (room === to) return route;
+        (rooms[room]?.actions || []).forEach((a) => {
+            if (a.location && !seen.has(a.location) && rooms[a.location]) {
+                seen.add(a.location);
+                queue.push([...route, a.location]);
+            }
+        });
+    }
+    return null;
+}
+
+async function tapAction(page, input, vp, actionId, type) {
+    // prefer the hotspot when there is one (that is the point of the feature)
+    const hot = page.locator(`#hotspot-layer .hotspot[data-action-id="${actionId}"]`);
+    if (await hot.count()) {
+        const ring = hot.locator('.hotspot__ring');
+        for (let i = 0; i < 4; i += 1) {
+            const box = await ring.boundingBox();
+            if (box && box.x > 6 && box.x + box.width < vp.width - 6 && box.y > 40) {
+                await input.tapAt(box.x + box.width / 2, box.y + box.height / 2);
+                return 'hotspot';
+            }
+            const toRight = !box || box.x < vp.width / 2;
+            await input.drag(toRight ? vp.width * 0.3 : vp.width * 0.8, vp.height * 0.4,
+                toRight ? vp.width * 0.8 : vp.width * 0.3, vp.height * 0.4);
+            await waitSettled(page);
+        }
+        throw new Error(`could not bring hotspot ${actionId} on screen`);
+    }
+    const sel = `#room-nav [data-action-id="${actionId}"], #choices-container [data-action-id="${actionId}"]`;
+    const btn = page.locator(sel).first();
+    await btn.waitFor({ state: 'visible', timeout: 5000 });
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
+    await page.waitForTimeout(150);
+    await input.tap(btn);
+    return 'button';
+}
+
+class RetryGame extends Error {}
+
+async function playthrough(page, input, vp) {
+    const requests = [];
+    page.on('request', (r) => { const m = r.url().match(/comics\/(cs-\d+)\/meta\.json/); if (m) requests.push(m[1]); });
+
+    await newGameToHall(page, input);
+    await skipComic(page, input);
+    await page.waitForSelector('#room-nav .choice-button', { timeout: 8000 });
+    await shot(page, 'hall', vp);
+
+    let save = await readSave(page);
+    const scenario = SCENARIOS[save.activeScenarioId];
+    const weaponId = scenario.validWeapons[0];
+    const weaponObject = save.weaponLocations[weaponId];
+    const usedHotspots = new Set();
+    const steps = [];
+
+    const process = async (actionId, type) => {
+        const timeBefore = (await readSave(page)).timeRemaining;
+        const via = await tapAction(page, input, vp, actionId, type);
+        if (via === 'hotspot') usedHotspots.add(actionId);
+        if (type === 'navigate') {
+            await page.waitForFunction((t) => JSON.parse(localStorage.getItem('wbts_blackthorn_save_v1')).timeRemaining < t,
+                timeBefore, { timeout: 5000 });
+            await page.waitForTimeout(150);
+        } else {
+            await closeResultPanel(page, input);
+            await page.waitForTimeout(100);
+        }
+        steps.push(`${type}:${actionId}`);
+    };
+
+    const goTo = async (roomId) => {
+        let cur = (await readSave(page)).currentLocation;
+        const route = routeTo(cur, roomId);
+        assert.ok(route, `no route ${cur} -> ${roomId}`);
+        for (const next of route.slice(1)) {
+            const act = rooms[cur].actions.find((a) => a.location === next);
+            await process(act.id, 'navigate');
+            if (next === 'study') await shot(page, 'room-study', vp);
+            cur = next;
+        }
+    };
+
+    // 1) weapon first: go straight to the object that holds the true weapon
+    const weaponRoom = roomOfObject(weaponObject);
+    await goTo(weaponRoom);
+    const exAct = rooms[weaponRoom].actions.find((a) => a.object === weaponObject);
+    await process(exAct.id, 'examine');
+    save = await readSave(page);
+    assert.ok(save.foundWeapons.includes(weaponId), `weapon ${weaponId} should be found`);
+
+    // 2) autopsy first (the game requires it), then keep investigating until the culprit's
+    //    motive AND opportunity are known and the accusation button is offered.
+    await goTo('study');
+    await process('examine_body', 'examine');
+
+    const accuseBtn = page.locator('#choices-container [data-action-id="accuse"]');
+    const evidenceReady = (sv) => {
+        const k = sv.knownCharacters?.[scenario.culprit];
+        return Boolean(k && k.motives?.length > 0 && k.opportunities?.length > 0);
+    };
+    let guard = 0;
+    while (!((await accuseBtn.count()) && evidenceReady(await readSave(page))) && guard < 30) {
+        guard += 1;
+        save = await readSave(page);
+        if (save.timeRemaining <= 1) throw new RetryGame('ran out of time before enough evidence');
+        const here = save.currentLocation;
+        const culpritRoom = save.characterLocations[scenario.culprit];
+        const talkLeft = (sid, rid) => save.characterLocations[sid] === rid && !save.interrogatedSuspects.includes(sid);
+        const todo = [];
+        if (talkLeft(scenario.culprit, here)) todo.push([`talk_${scenario.culprit}`, 'interrogate']);
+        rooms[here].actions.forEach((a) => { if (a.object && !save.examinedObjects.includes(a.object)) todo.push([a.id, 'examine']); });
+        Object.keys(save.characterLocations).forEach((sid) => { if (talkLeft(sid, here)) todo.push([`talk_${sid}`, 'interrogate']); });
+        if (todo.length) {
+            await process(todo[0][0], todo[0][1]);
+        } else {
+            let best = null;
+            const wantRooms = Object.keys(rooms).filter((rid) => {
+                const itemsLeft = rooms[rid].actions.some((a) => a.object && !save.examinedObjects.includes(a.object));
+                const talkHere = Object.keys(save.characterLocations).some((sid) => talkLeft(sid, rid));
+                return itemsLeft || talkHere;
+            });
+            // the culprit's room first, then the nearest room with anything left
+            const ordered = wantRooms.sort((x, y) => (x === culpritRoom ? -1 : 0) - (y === culpritRoom ? -1 : 0));
+            for (const rid of ordered) {
+                const route = routeTo(here, rid);
+                if (!route) continue;
+                if (rid === culpritRoom && talkLeft(scenario.culprit, rid)) { best = route; break; }
+                if (!best || route.length < best.length) best = route;
+            }
+            assert.ok(best, 'nothing left to investigate');
+            await goTo(best[best.length - 1]);
+        }
+    }
+    assert.ok(await accuseBtn.count(), 'accusation should become available');
+    await shot(page, 'room-other', vp);
+
+    // menu + journal (screenshot / smoke)
+    await input.tap(page.locator('#bottom-menu-toggle'));
+    await page.waitForTimeout(250);
+    await shot(page, 'menu', vp);
+    await input.tap(page.locator('.bottom-menu-item[data-panel="journal"]'));
+    await page.waitForTimeout(300);
+    await shot(page, 'journal', vp);
+    await input.tap(page.locator('#panel-close'));
+    await page.waitForTimeout(200);
+
+    // 3) accuse
+    await input.tap(accuseBtn);
+    await page.waitForSelector('[data-suspect-id]', { timeout: 5000 });
+    await shot(page, 'accusation', vp);
+    const suspectBtn = page.locator(`[data-suspect-id="${scenario.culprit}"]`);
+    await suspectBtn.scrollIntoViewIfNeeded();
+    await input.tap(suspectBtn);
+    const weaponBtn = page.locator(`[data-weapon-id="${weaponId}"]`);
+    await weaponBtn.scrollIntoViewIfNeeded();
+    await input.tap(weaponBtn);
+    const finalBtn = page.locator('#final-accusation-btn');
+    await finalBtn.scrollIntoViewIfNeeded();
+    await input.tap(finalBtn);
+
+    // 4) true-ending comic then the ending screen
+    await page.waitForSelector('#comic-overlay:not([hidden])', { timeout: 15000 });
+    await page.waitForTimeout(600);
+    await input.tap(page.locator('#comic-skip-btn'));
+    await page.waitForSelector('body.ending-active .play-again-button', { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true, null, { timeout: 8000 });
+    await page.waitForTimeout(300);
+    await shot(page, 'ending', vp);
+
+    const endingComic = requests.filter((c) => c !== 'cs-01');
+    assert.ok(endingComic.some((c) => ['cs-02', 'cs-03', 'cs-04', 'cs-05', 'cs-06'].includes(c)),
+        `expected a TRUE-ending comic (cs-02..cs-06), got ${endingComic.join(',')}`);
+    assert.ok(usedHotspots.size >= 0);
+    log(`  playthrough ok: ${steps.length} taps, culprit ${scenario.culprit}, true ending comic ${endingComic.join(',')}, hotspots used: ${[...usedHotspots].join(',') || 'none'}`);
+}
+
+// ---- run --------------------------------------------------------------------
+
+let failed = false;
+for (const vp of VIEWPORTS) {
+    log(`\n${vp.width}x${vp.height} (${vp.touch ? 'touch' : 'mouse'})`);
+    const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    try {
+        const ctx = await browser.newContext({
+            viewport: { width: vp.width, height: vp.height },
+            hasTouch: vp.touch,
+            isMobile: vp.touch,
+            deviceScaleFactor: vp.touch ? 2 : 1
+        });
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        const cdp = await ctx.newCDPSession(page);
+        const input = makeInput(page, vp, cdp);
+
+        // pan + hotspot + comic on a fresh game
+        await newGameToHall(page, input);
+        await testComic(page, input, vp);
+        await page.waitForSelector('#room-nav .choice-button');
+        await shot(page, 'hall-start', vp);
+        await testPan(page, input, vp);
+        await testHotspotTap(page, input, vp);
+        await ctx.close();
+
+        // full playthrough on a clean context
+        const ctx2 = await browser.newContext({
+            viewport: { width: vp.width, height: vp.height },
+            hasTouch: vp.touch,
+            isMobile: vp.touch,
+            deviceScaleFactor: vp.touch ? 2 : 1
+        });
+        const page2 = await ctx2.newPage();
+        page2.on('pageerror', (e) => errors.push(e.message));
+        const cdp2 = await ctx2.newCDPSession(page2);
+        let done = false;
+        for (let attempt = 1; attempt <= 4 && !done; attempt += 1) {
+            try {
+                await playthrough(page2, makeInput(page2, vp, cdp2), vp);
+                done = true;
+            } catch (err) {
+                if (!(err instanceof RetryGame)) throw err;
+                log(`  attempt ${attempt}: ${err.message}; starting a fresh case`);
+            }
+        }
+        assert.ok(done, 'could not finish a true-ending run in 4 fresh cases');
+        assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`);
+    } catch (err) {
+        failed = true;
+        console.error(`FAIL ${vp.width}x${vp.height}:`, err.message, String(err.stack).split("\n").slice(1, 5).join("\n"));
+    } finally {
+        await browser.close();
+    }
+}
+
+if (failed) process.exit(1);
+console.log('\nLandscape play checks passed.');

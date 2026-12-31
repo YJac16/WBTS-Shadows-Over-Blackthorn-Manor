@@ -1051,8 +1051,10 @@ export function showModal(text, actions = []) {
 
 function findChoiceButton(actionId, actionType) {
     if (!actionId) return null;
-    return Array.from(document.querySelectorAll('#choices-container .choice-button')).find(btn =>
-        btn.dataset.actionId === actionId && (!actionType || btn.dataset.actionType === actionType)) || null;
+    const matches = Array.from(document.querySelectorAll('#choices-container .choice-button, #hotspot-layer .hotspot, #room-nav .choice-button')).filter(btn =>
+        btn.dataset.actionId === actionId && (!actionType || btn.dataset.actionType === actionType));
+    // Prefer one that is actually shown (a hotspot-covered choice button is hidden in landscape)
+    return matches.find(btn => btn.offsetParent !== null) || matches[0] || null;
 }
 
 /**
@@ -1085,11 +1087,11 @@ export function hideModal() {
     if (replaced) {
         target = document.querySelector('.play-again-button') || document.getElementById('title-begin-btn');
     } else {
-        if (resultPanel.opener && resultPanel.opener.isConnected && resultPanel.opener.closest('#choices-container')) {
+        if (resultPanel.opener && resultPanel.opener.isConnected && resultPanel.opener.closest('#choices-container, #hotspot-layer, #room-nav')) {
             target = resultPanel.opener;
         }
         if (!target) target = findChoiceButton(resultPanel.openerActionId, resultPanel.openerActionType);
-        if (!target) target = document.querySelector('#choices-container .choice-button');
+        if (!target) target = document.querySelector('#choices-container .choice-button:not(.is-hotspot-covered), #room-nav .choice-button');
     }
     target?.focus({ preventScroll: true });
 

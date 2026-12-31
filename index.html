@@ -8,6 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <title>Whispers Before the Silence: Shadows Over Blackthorn Manor — Āthariq Games</title>
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/landscape.css">
 </head>
 <body class="title-active">
     <nav class="athariq-bar" aria-label="Āthariq Games navigation">
@@ -47,10 +48,16 @@
             <main id="game-content">
                 <div id="room-stage" class="room-stage" aria-hidden="false">
                     <div class="room-stage-frame" aria-hidden="true">
-                        <img id="room-stage-image" class="room-image" alt="" />
+                        <div id="pan-world" class="pan-world">
+                            <img id="room-stage-image" class="room-image" alt="" draggable="false" />
+                            <div id="hotspot-layer" class="hotspot-layer"></div>
+                        </div>
                     </div>
                     <div id="room-stage-name" class="location"></div>
                 </div>
+                <div id="swipe-hint" class="swipe-hint" aria-hidden="true">swipe to look</div>
+                <div id="objective-strip" class="objective-strip">Find who killed Charles Blackthorn</div>
+                <nav id="room-nav" class="room-nav" aria-label="Rooms" hidden></nav>
                 <div id="scene-scroll">
                     <div id="scene-narrative"></div>
                     <div id="choices-container"></div>
@@ -72,6 +79,8 @@
                 <span class="bottom-stat">Time <strong id="time-value">30</strong></span>
                 <span class="bottom-stat">Suspicion <strong id="suspicion-value">0</strong></span>
             </div>
+            <div class="bottom-right">
+            <button type="button" id="hud-journal-btn" class="hud-journal" data-panel="journal">Journal</button>
             <div class="bottom-menu">
                 <button type="button" id="bottom-menu-toggle" class="bottom-menu-toggle" aria-expanded="false" aria-controls="bottom-menu-panel" aria-haspopup="true">
                     Menu <span id="menu-clue-badge" class="menu-clue-badge" hidden>0</span>
@@ -82,7 +91,15 @@
                     <button type="button" class="bottom-menu-item" role="menuitem" data-panel="settings">Settings</button>
                 </div>
             </div>
+            </div>
         </nav>
+
+        <div id="rotate-prompt" class="rotate-prompt" role="alertdialog" aria-labelledby="rotate-title">
+            <div class="rotate-prompt__icon" aria-hidden="true"></div>
+            <h2 id="rotate-title" class="rotate-prompt__title">Rotate your phone</h2>
+            <p class="rotate-prompt__text">Blackthorn Manor is played in landscape.</p>
+            <button type="button" id="rotate-dismiss" class="rotate-prompt__dismiss">Play in portrait anyway</button>
+        </div>
         
         <div id="mobile-panel-overlay" class="mobile-panel-overlay hidden">
             <div id="mobile-panel" class="mobile-panel">

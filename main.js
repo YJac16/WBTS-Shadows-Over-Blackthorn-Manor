@@ -25,6 +25,7 @@ import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMy
 import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
 import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
 import { playComic, isComicOpen, showComicCover, hideComicCover } from './game/comics.js';
+import { initLandscape, syncLandscapeChoices, clearLandscapeScene } from './game/landscape.js';
 
 let uiEpoch = 0;
 let comicSequenceActive = false;
@@ -82,6 +83,7 @@ async function updateUI() {
     updateJournal();
     
     if (gameState.gameOver && gameState.ending) {
+        clearLandscapeScene();
         clearSave();
         const comicId = resolveEndingComicId({
             ending: gameState.ending,
@@ -115,8 +117,10 @@ async function updateUI() {
         return;
     }
     
+    document.body.classList.toggle('accusation-active', gameState.phase === 'accusation' && !gameState.gameOver);
     if (gameState.phase === 'accusation') {
         const accusationData = getAccusationData();
+        clearLandscapeScene();
         renderAccusationInterface(accusationData, handleAccusation);
         return;
     }
@@ -131,7 +135,9 @@ async function updateUI() {
         });
     }
     
-    renderChoices(getAvailableActions() || [], handleAction);
+    const actions = getAvailableActions() || [];
+    renderChoices(actions, handleAction);
+    syncLandscapeChoices(gameState.currentLocation || 'grandHall', actions, handleAction);
 }
 
 function showLoadingState() {
@@ -329,6 +335,7 @@ function startGame() {
         bindSharedBar();
         maybeRenderHandoffBanner();
         initUI();
+        initLandscape();
         wireTitleScreen();
         showTitleScreen();
     } catch (error) {

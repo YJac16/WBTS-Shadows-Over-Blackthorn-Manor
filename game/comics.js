@@ -1,5 +1,17 @@
 /**
- * Vertical-scroll comic cutscene player.
+ * Landscape comic cutscene player.
+ *
+ * One continuous strip that scrolls left to right. Touch: native swipe with inertia.
+ * Mouse: drag, wheel, arrow keys or the Prev/Next buttons. Optional auto-scroll
+ * (Auto button); a tap on the strip pauses/resumes it. Skip always works.
+ *
+ * Art source, per comic, from comics/<id>/meta.json:
+ *   - "landscape": { "strip": "strip.webp", "width": 7680, "height": 1080 }
+ *         one wide strip image, scaled to the screen height
+ *   - "landscape": { "panels": ["p01.webp", "p02.webp", ...] }      (16:9 each)
+ *         or entries as { "file": "p01.webp", "width": 1920, "height": 1080 }
+ *   - no "landscape" key: PLACEHOLDER. The current portrait slices are laid side by
+ *         side at screen height until the redrawn wide art lands.
  *
  * Loads one comic at a time, after the triggering moment.
  * Failures resolve quietly so the game can continue.
@@ -9,6 +21,32 @@ import { assetUrl } from './media.js';
 import { comicMetaPath, comicSlicePath } from './comic-map.js';
 
 const FADE_MS = 280;
+const AUTO_SPEED_PX_S = 70;     // auto-scroll speed in CSS px per second
+const AUTO_RESUME_MS = 1400;    // auto-scroll waits this long after the reader touches the strip
+const TAP_SLOP_PX = 10;         // same drag-vs-tap threshold as the room pan
+const DEFAULT_PANEL = { width: 1920, height: 1080 };
+
+/**
+ * Turn a comic's meta into the list of images for the strip.
+ * @returns {{ file:string, width:number, height:number }[]}
+ */
+export function resolveStripImages(meta) {
+    const land = meta && meta.landscape;
+    if (land && typeof land.strip === 'string') {
+        return [{ file: land.strip, width: land.width || 0, height: land.height || 0 }];
+    }
+    if (land && Array.isArray(land.panels) && land.panels.length) {
+        return land.panels.map((panel) => (typeof panel === 'string'
+            ? { file: panel, ...DEFAULT_PANEL }
+            : { file: panel.file, width: panel.width || DEFAULT_PANEL.width, height: panel.height || DEFAULT_PANEL.height }));
+    }
+    // Placeholder: current art, side by side
+    return (meta?.slices || []).map((slice) => ({
+        file: slice.file,
+        width: slice.width || meta.width || 1080,
+        height: slice.height
+    }));
+}
 
 let activePlayback = null;
 let coverVisible = false;
@@ -58,13 +96,17 @@ function ensureOverlay() {
             <div class="comic-overlay__progress-bar" id="comic-progress-bar"></div>
         </div>
         <div class="comic-overlay__toolbar">
+            <button type="button" class="choice-button comic-overlay__auto" id="comic-auto-btn" aria-pressed="false">Auto</button>
             <button type="button" class="choice-button comic-overlay__skip" id="comic-skip-btn">Skip</button>
         </div>
-        <div class="comic-overlay__scroller" id="comic-scroller" tabindex="0">
+        <div class="comic-overlay__scroller" id="comic-scroller" tabindex="0" aria-label="Comic. Swipe sideways or use the arrow keys.">
             <div class="comic-overlay__column" id="comic-column"></div>
-            <div class="comic-overlay__end">
-                <button type="button" class="choice-button comic-overlay__continue is-pending" id="comic-continue-btn" aria-hidden="true" tabindex="-1">Continue</button>
-            </div>
+        </div>
+        <button type="button" class="comic-overlay__nav comic-overlay__nav--prev" id="comic-prev-btn" aria-label="Scroll back">\u2039</button>
+        <button type="button" class="comic-overlay__nav comic-overlay__nav--next" id="comic-next-btn" aria-label="Scroll forward">\u203A</button>
+        <div class="comic-overlay__paused" id="comic-paused" aria-hidden="true" hidden>Paused</div>
+        <div class="comic-overlay__end">
+            <button type="button" class="choice-button comic-overlay__continue is-pending" id="comic-continue-btn" aria-hidden="true" tabindex="-1">Continue</button>
         </div>
         <div id="comic-transcript" class="sr-only"></div>
     `;
@@ -89,7 +131,7 @@ function setBackgroundInert(inert) {
 
 function resetComicScroll(scroller) {
     if (!scroller) return;
-    scroller.scrollTop = 0;
+    scroller.scrollLeft = 0;
     scroller.scrollTo(0, 0);
 }
 
@@ -140,8 +182,8 @@ function setContinuePending(button, pending) {
 
 function updateProgress(scroller, bar) {
     if (!scroller || !bar) return;
-    const max = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
-    const ratio = Math.min(1, Math.max(0, scroller.scrollTop / max));
+    const max = Math.max(1, scroller.scrollWidth - scroller.clientWidth);
+    const ratio = Math.min(1, Math.max(0, scroller.scrollLeft / max));
     bar.style.transform = `scaleX(${ratio})`;
 }
 
@@ -165,6 +207,10 @@ async function playComicInternal(comicId, options = {}) {
     const scroller = overlay.querySelector('#comic-scroller');
     const column = overlay.querySelector('#comic-column');
     const skipBtn = overlay.querySelector('#comic-skip-btn');
+    const autoBtn = overlay.querySelector('#comic-auto-btn');
+    const prevBtn = overlay.querySelector('#comic-prev-btn');
+    const nextBtn = overlay.querySelector('#comic-next-btn');
+    const pausedBadge = overlay.querySelector('#comic-paused');
     const continueBtn = overlay.querySelector('#comic-continue-btn');
     const progressBar = overlay.querySelector('#comic-progress-bar');
     const transcript = overlay.querySelector('#comic-transcript');
@@ -173,12 +219,18 @@ async function playComicInternal(comicId, options = {}) {
     showComicCover();
 
     let meta;
+    let images;
     try {
         meta = await fetchJson(assetUrl(comicMetaPath(comicId)));
-        if (!meta?.slices?.length) {
-            throw new Error('Comic meta missing slices');
+        images = resolveStripImages(meta);
+        if (!images.length) {
+            throw new Error('Comic meta missing art');
         }
-        await loadImage(assetUrl(comicSlicePath(comicId, meta.slices[0].file)));
+        const first = await loadImage(assetUrl(comicSlicePath(comicId, images[0].file)));
+        if (!images[0].width || !images[0].height) {
+            images[0].width = first.naturalWidth;
+            images[0].height = first.naturalHeight;
+        }
     } catch (error) {
         console.warn('Comic unavailable, continuing without it.', error);
         hideComicCover();
@@ -188,20 +240,23 @@ async function playComicInternal(comicId, options = {}) {
     column.innerHTML = '';
     transcript.innerHTML = '';
     setContinuePending(continueBtn, true);
+    autoBtn.setAttribute('aria-pressed', 'false');
+    autoBtn.classList.remove('is-on');
+    pausedBadge.hidden = true;
     resetComicScroll(scroller);
 
-    const sliceNodes = meta.slices.map((slice, index) => {
+    const sliceNodes = images.map((image, index) => {
         const img = document.createElement('img');
         img.className = 'comic-overlay__slice';
         img.alt = '';
-        img.width = slice.width || meta.width || 1080;
-        img.height = slice.height;
+        img.width = image.width || DEFAULT_PANEL.width;
+        img.height = image.height || DEFAULT_PANEL.height;
         img.decoding = 'async';
         img.draggable = false;
         if (index === 0) {
-            img.src = assetUrl(comicSlicePath(comicId, slice.file));
+            img.src = assetUrl(comicSlicePath(comicId, image.file));
         } else {
-            img.dataset.src = assetUrl(comicSlicePath(comicId, slice.file));
+            img.dataset.src = assetUrl(comicSlicePath(comicId, image.file));
         }
         column.appendChild(img);
         return img;
@@ -225,33 +280,85 @@ async function playComicInternal(comicId, options = {}) {
     requestAnimationFrame(() => resetComicScroll(scroller));
 
     let reachedEnd = false;
-    const revealNearbySlices = () => {
-        const viewBottom = scroller.scrollTop + scroller.clientHeight + 900;
+    let autoOn = false;
+    let paused = false;
+    let autoRaf = 0;
+    let autoPos = 0;
+    let resumeAt = 0;         // auto waits until this timestamp after the reader touches the strip
+    let pointerIsDown = false;
+
+    const maxScroll = () => Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+
+    const revealNearby = () => {
+        const viewRight = scroller.scrollLeft + scroller.clientWidth * 2.5;
         sliceNodes.forEach((img) => {
             if (!img.dataset.src) return;
-            const top = img.offsetTop;
-            if (top < viewBottom) {
+            if (img.offsetLeft < viewRight) {
                 img.src = img.dataset.src;
                 delete img.dataset.src;
             }
         });
-        const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 28;
-        if (atEnd || scroller.scrollHeight <= scroller.clientHeight + 8) {
-            reachedEnd = true;
-        }
+    };
+
+    const refresh = () => {
+        revealNearby();
+        const max = maxScroll();
+        if (max <= 4 || scroller.scrollLeft >= max - 28) reachedEnd = true;
         setContinuePending(continueBtn, !reachedEnd);
+        prevBtn.disabled = scroller.scrollLeft <= 2;
+        nextBtn.disabled = scroller.scrollLeft >= max - 2;
         updateProgress(scroller, progressBar);
     };
 
-    sliceNodes.forEach((img) => {
-        img.addEventListener('load', revealNearbySlices);
-    });
-    const endMarker = overlay.querySelector('.comic-overlay__end');
-    const endObserver = typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(() => revealNearbySlices(), { root: scroller, threshold: 0.15 })
-        : null;
-    if (endObserver && endMarker) {
-        endObserver.observe(endMarker);
+    const scrollByPage = (dir) => {
+        scroller.scrollBy({ left: dir * scroller.clientWidth * 0.85, behavior: reduceMotion ? 'auto' : 'smooth' });
+        resumeAt = performance.now() + AUTO_RESUME_MS;
+    };
+
+    // ---- auto-scroll -------------------------------------------------
+    const stopAutoLoop = () => {
+        if (autoRaf) cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+    };
+
+    const startAutoLoop = () => {
+        stopAutoLoop();
+        let last = performance.now();
+        autoPos = scroller.scrollLeft;
+        const tick = (now) => {
+            const dt = Math.min(64, now - last);
+            last = now;
+            if (!autoOn) { autoRaf = 0; return; }
+            const max = maxScroll();
+            if (!paused && !pointerIsDown && now >= resumeAt) {
+                // follow the reader if they moved the strip themselves
+                if (Math.abs(scroller.scrollLeft - autoPos) > 2) autoPos = scroller.scrollLeft;
+                autoPos = Math.min(max, autoPos + (AUTO_SPEED_PX_S * dt) / 1000);
+                scroller.scrollLeft = autoPos;
+                if (autoPos >= max - 1) {
+                    setAuto(false); // reached the end; Continue takes over
+                    return;
+                }
+            } else {
+                autoPos = scroller.scrollLeft;
+            }
+            autoRaf = requestAnimationFrame(tick);
+        };
+        autoRaf = requestAnimationFrame(tick);
+    };
+
+    function setPaused(next) {
+        paused = next;
+        pausedBadge.hidden = !(autoOn && paused);
+    }
+
+    function setAuto(on) {
+        autoOn = on;
+        autoBtn.setAttribute('aria-pressed', String(on));
+        autoBtn.classList.toggle('is-on', on);
+        paused = false;
+        pausedBadge.hidden = true;
+        if (on) startAutoLoop(); else stopAutoLoop();
     }
 
     const finished = new Promise((resolve) => {
@@ -264,6 +371,9 @@ async function playComicInternal(comicId, options = {}) {
             resolve();
         };
 
+        const focusables = () => [skipBtn, autoBtn, prevBtn, nextBtn, scroller, continueBtn]
+            .filter((el) => !el.classList.contains('is-pending') && !el.disabled);
+
         const onKeyDown = (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -271,9 +381,9 @@ async function playComicInternal(comicId, options = {}) {
                 return;
             }
             if (event.key === 'Tab') {
-                const focusables = [skipBtn, scroller, continueBtn].filter((el) => !el.classList.contains('is-pending'));
-                const first = focusables[0];
-                const last = focusables[focusables.length - 1];
+                const list = focusables();
+                const first = list[0];
+                const last = list[list.length - 1];
                 if (event.shiftKey && document.activeElement === first) {
                     event.preventDefault();
                     last.focus();
@@ -284,47 +394,118 @@ async function playComicInternal(comicId, options = {}) {
                 return;
             }
 
-            const page = Math.max(120, scroller.clientHeight * 0.9);
-            if (event.key === 'ArrowDown') {
+            const onButton = event.target === continueBtn || event.target === skipBtn
+                || event.target === autoBtn || event.target === prevBtn || event.target === nextBtn;
+            const smooth = reduceMotion ? 'auto' : 'smooth';
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
                 event.preventDefault();
-                scroller.scrollBy({ top: 80, behavior: reduceMotion ? 'auto' : 'smooth' });
-            } else if (event.key === 'ArrowUp') {
+                scroller.scrollBy({ left: 120, behavior: smooth });
+                resumeAt = performance.now() + AUTO_RESUME_MS;
+            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
                 event.preventDefault();
-                scroller.scrollBy({ top: -80, behavior: reduceMotion ? 'auto' : 'smooth' });
-            } else if (event.key === 'PageDown' || (event.key === ' ' && event.target !== continueBtn && event.target !== skipBtn)) {
+                scroller.scrollBy({ left: -120, behavior: smooth });
+                resumeAt = performance.now() + AUTO_RESUME_MS;
+            } else if (event.key === 'PageDown' || (event.key === ' ' && !onButton)) {
                 event.preventDefault();
-                scroller.scrollBy({ top: page, behavior: reduceMotion ? 'auto' : 'smooth' });
+                scrollByPage(1);
             } else if (event.key === 'PageUp') {
                 event.preventDefault();
-                scroller.scrollBy({ top: -page, behavior: reduceMotion ? 'auto' : 'smooth' });
+                scrollByPage(-1);
             } else if (event.key === 'Home') {
                 event.preventDefault();
-                scroller.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+                scroller.scrollTo({ left: 0, behavior: smooth });
             } else if (event.key === 'End') {
                 event.preventDefault();
-                scroller.scrollTo({ top: scroller.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+                scroller.scrollTo({ left: maxScroll(), behavior: smooth });
             }
         };
 
-        const onScroll = () => revealNearbySlices();
+        // Pointer handling: tap (no drag) pauses/resumes auto-scroll; mouse can drag the strip.
+        let downX = 0;
+        let downY = 0;
+        let startScroll = 0;
+        let moved = false;
+        let mouseDrag = false;
+        const onPointerDown = (event) => {
+            pointerIsDown = true;
+            downX = event.clientX;
+            downY = event.clientY;
+            startScroll = scroller.scrollLeft;
+            moved = false;
+            mouseDrag = event.pointerType === 'mouse' && event.button === 0;
+        };
+        const onPointerMove = (event) => {
+            if (!pointerIsDown) return;
+            const dx = event.clientX - downX;
+            if (!moved && Math.hypot(dx, event.clientY - downY) > TAP_SLOP_PX) {
+                moved = true;
+                if (mouseDrag) {
+                    try { scroller.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+                    scroller.classList.add('is-dragging');
+                }
+            }
+            if (moved && mouseDrag) scroller.scrollLeft = startScroll - dx;
+            if (moved) resumeAt = performance.now() + AUTO_RESUME_MS;
+        };
+        const onPointerEnd = () => {
+            if (!pointerIsDown) return;
+            pointerIsDown = false;
+            scroller.classList.remove('is-dragging');
+            resumeAt = performance.now() + (moved ? AUTO_RESUME_MS : 0);
+            if (!moved && autoOn) setPaused(!paused);
+        };
+
+        // Mouse wheel scrolls the strip sideways (desktop has no swipe)
+        const onWheel = (event) => {
+            const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            if (!delta) return;
+            event.preventDefault();
+            scroller.scrollLeft += delta;
+            resumeAt = performance.now() + AUTO_RESUME_MS;
+        };
+
+        const onScroll = () => refresh();
         const onSkip = () => finish();
         const onContinue = () => finish();
+        const onAuto = () => setAuto(!autoOn);
+        const onPrev = () => scrollByPage(-1);
+        const onNext = () => scrollByPage(1);
+        const onResize = () => refresh();
 
         function cleanup() {
+            stopAutoLoop();
             skipBtn.removeEventListener('click', onSkip);
             continueBtn.removeEventListener('click', onContinue);
+            autoBtn.removeEventListener('click', onAuto);
+            prevBtn.removeEventListener('click', onPrev);
+            nextBtn.removeEventListener('click', onNext);
             scroller.removeEventListener('scroll', onScroll);
+            scroller.removeEventListener('pointerdown', onPointerDown);
+            scroller.removeEventListener('pointermove', onPointerMove);
+            scroller.removeEventListener('pointerup', onPointerEnd);
+            scroller.removeEventListener('pointercancel', onPointerEnd);
+            scroller.removeEventListener('wheel', onWheel);
+            window.removeEventListener('resize', onResize);
             document.removeEventListener('keydown', onKeyDown, true);
-            if (endObserver) endObserver.disconnect();
         }
 
         skipBtn.addEventListener('click', onSkip);
         continueBtn.addEventListener('click', onContinue);
+        autoBtn.addEventListener('click', onAuto);
+        prevBtn.addEventListener('click', onPrev);
+        nextBtn.addEventListener('click', onNext);
         scroller.addEventListener('scroll', onScroll, { passive: true });
+        scroller.addEventListener('pointerdown', onPointerDown);
+        scroller.addEventListener('pointermove', onPointerMove);
+        scroller.addEventListener('pointerup', onPointerEnd);
+        scroller.addEventListener('pointercancel', onPointerEnd);
+        scroller.addEventListener('wheel', onWheel, { passive: false });
+        window.addEventListener('resize', onResize);
         document.addEventListener('keydown', onKeyDown, true);
     });
 
-    revealNearbySlices();
+    sliceNodes.forEach((img) => img.addEventListener('load', refresh));
+    refresh();
     skipBtn.focus();
 
     if (!reduceMotion) {
