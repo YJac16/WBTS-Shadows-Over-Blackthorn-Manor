@@ -72,6 +72,7 @@ export function initUI() {
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                if (resultPanel.open) return;
                 closeBottomMenu();
                 hideMobilePanel();
             }
@@ -212,7 +213,12 @@ export function renderScene(sceneData) {
     // Every new scene opens at the top of the single mobile scroll column
     const sceneScroll = document.getElementById('scene-scroll');
     if (sceneScroll) {
-        sceneScroll.scrollTop = 0;
+        // While a result panel is open in the same room, keep the saved scene position
+        if (resultPanel.open && resultPanel.room === gameState.currentLocation) {
+            sceneScroll.scrollTop = resultPanel.sceneScrollTop;
+        } else {
+            sceneScroll.scrollTop = 0;
+        }
         updateMoreBelowCue(sceneScroll);
     }
 }
@@ -282,7 +288,7 @@ export function renderChoices(actions, onActionClick) {
         
         button.addEventListener('click', () => {
             if (!button.disabled && onActionClick) {
-                onActionClick(action);
+                onActionClick(action, button);
             }
         });
         
@@ -696,62 +702,401 @@ function renderSettingsPanel(container) {
     }
 }
 
-/**
- * Show modal dialog
- * @param {string} text - Text to display
- * @param {array} actions - Array of action objects with {text, onClick}
- */
-export function showModal(text, actions = []) {
-    const modalOverlay = document.getElementById('modal-overlay');
-    const modalText = document.getElementById('modal-text');
-    const modalActions = document.getElementById('modal-actions');
-    
-    if (!modalOverlay || !modalText || !modalActions) {
-        return;
-    }
-    
-    // Check if text is HTML (contains tags) or plain text
-    if (typeof text === 'string' && text.includes('<')) {
-        modalText.innerHTML = text;
-    } else {
-        modalText.textContent = text;
-    }
-    
-    modalActions.innerHTML = '';
-    
-    actions.forEach(action => {
-        const button = document.createElement('button');
-        button.className = 'choice-button';
-        button.textContent = action.text;
-        button.addEventListener('click', () => {
-            hideModal();
-            if (action.onClick) {
-                action.onClick();
-            }
-        });
-        modalActions.appendChild(button);
-    });
-    
-    // If no actions provided, add a close button
-    if (actions.length === 0) {
-        const closeButton = document.createElement('button');
-        closeButton.className = 'choice-button';
-        closeButton.textContent = 'Close';
-        closeButton.addEventListener('click', hideModal);
-        modalActions.appendChild(closeButton);
-    }
-    
-    modalOverlay.classList.remove('hidden');
+/* ===== Result panel (examination + conversation) ===== */
+
+const resultPanel = {
+    open: false,
+    sceneScrollTop: 0,
+    windowScrollY: 0,
+    room: null,
+    opener: null,
+    openerActionId: null,
+    openerActionType: null,
+    inertSaved: []
+};
+let pendingOpener = null;
+let resultPanelListenersBound = false;
+
+export function isResultPanelOpen() {
+    return resultPanel.open;
 }
 
 /**
- * Hide modal dialog
+ * Remember the choice button that opened the next result panel, plus scroll positions.
+ * Called before the game action runs (updateUI re-renders and resets scroll afterwards).
+ */
+export function captureResultPanelOpener(button = null) {
+    if (resultPanel.open) return;
+    const sceneScroll = document.getElementById('scene-scroll');
+    pendingOpener = {
+        button,
+        actionId: button?.dataset?.actionId ?? null,
+        actionType: button?.dataset?.actionType ?? null,
+        sceneScrollTop: sceneScroll ? sceneScroll.scrollTop : 0,
+        windowScrollY: window.scrollY,
+        room: gameState.currentLocation
+    };
+}
+
+function currentRoomName() {
+    const name = document.getElementById('room-stage-name')?.textContent?.trim();
+    return name || '';
+}
+
+function setBackgroundInert(on) {
+    const overlay = document.getElementById('modal-overlay');
+    if (!overlay) return;
+    if (on) {
+        resultPanel.inertSaved = [];
+        let node = overlay;
+        while (node && node !== document.body && node.parentElement) {
+            const parent = node.parentElement;
+            for (const sib of Array.from(parent.children)) {
+                if (sib === node || sib.tagName === 'SCRIPT') continue;
+                resultPanel.inertSaved.push({
+                    el: sib,
+                    inert: sib.hasAttribute('inert'),
+                    ariaHidden: sib.getAttribute('aria-hidden')
+                });
+                sib.setAttribute('inert', '');
+                sib.setAttribute('aria-hidden', 'true');
+            }
+            node = parent;
+        }
+    } else {
+        for (const saved of resultPanel.inertSaved) {
+            if (!saved.inert) saved.el.removeAttribute('inert');
+            if (saved.ariaHidden === null) saved.el.removeAttribute('aria-hidden');
+            else saved.el.setAttribute('aria-hidden', saved.ariaHidden);
+        }
+        resultPanel.inertSaved = [];
+    }
+}
+
+function updatePanelMoreCue() {
+    const content = document.getElementById('modal-content');
+    const text = document.getElementById('modal-text');
+    if (!content || !text) return;
+    const more = resultPanel.open && text.scrollHeight - text.clientHeight - text.scrollTop > 2;
+    content.classList.toggle('has-more', more);
+}
+
+function updatePanelMetrics() {
+    const overlay = document.getElementById('modal-overlay');
+    if (!overlay || !resultPanel.open) return;
+    if (!window.matchMedia('(max-width: 768px)').matches) return;
+    const bar = document.querySelector('.athariq-bar');
+    const stage = document.getElementById('room-stage');
+    const hud = document.querySelector('.mobile-bottom-bar');
+    const barBottom = bar ? bar.getBoundingClientRect().bottom : 44;
+    let top = barBottom;
+    if (stage && !stage.classList.contains('is-hidden') && getComputedStyle(stage).display !== 'none') {
+        top = Math.max(top, stage.getBoundingClientRect().bottom);
+    }
+    const hudVisible = hud && getComputedStyle(hud).display !== 'none';
+    const bottomSpace = hudVisible ? Math.max(0, window.innerHeight - hud.getBoundingClientRect().top) : 0;
+    overlay.style.setProperty('--xp-top-px', `${Math.round(top + 8)}px`);
+    overlay.style.setProperty('--xp-bottom-px', `${Math.round(bottomSpace + 10)}px`);
+    updatePanelMoreCue();
+}
+
+function panelFocusables() {
+    const content = document.getElementById('modal-content');
+    if (!content) return [];
+    return Array.from(content.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"]), input, select, textarea'))
+        .filter(el => !el.disabled && el.offsetParent !== null);
+}
+
+function bindResultPanelListeners() {
+    if (resultPanelListenersBound) return;
+    resultPanelListenersBound = true;
+    const overlay = document.getElementById('modal-overlay');
+    const text = document.getElementById('modal-text');
+
+    text?.addEventListener('scroll', updatePanelMoreCue, { passive: true });
+    text?.addEventListener('load', updatePanelMoreCue, true);
+    text?.addEventListener('error', updatePanelMoreCue, true);
+    if (typeof ResizeObserver !== 'undefined' && text) {
+        const ro = new ResizeObserver(() => updatePanelMoreCue());
+        ro.observe(text);
+        for (const child of Array.from(text.children)) ro.observe(child);
+    }
+    window.addEventListener('resize', updatePanelMetrics);
+    window.addEventListener('orientationchange', updatePanelMetrics);
+
+    const blockBackgroundScroll = (e) => {
+        if (!resultPanel.open) return;
+        if (e.type === 'touchmove' && e.touches && e.touches.length > 1) return; // keep pinch zoom
+        const t = e.target;
+        if (text && (t === text || text.contains(t))) return;
+        if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('wheel', blockBackgroundScroll, { passive: false });
+    document.addEventListener('touchmove', blockBackgroundScroll, { passive: false });
+
+    // Backdrop taps never close the panel
+    overlay?.addEventListener('click', (e) => {
+        if (resultPanel.open && e.target === overlay) e.stopPropagation();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (!resultPanel.open) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+        if (e.key !== 'Tab') return;
+        const items = panelFocusables();
+        const content = document.getElementById('modal-content');
+        if (items.length === 0) {
+            e.preventDefault();
+            content?.focus({ preventScroll: true });
+            return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || active === content || !content.contains(active))) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+        } else if (!e.shiftKey && (active === last || !content.contains(active))) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+        }
+    }, true);
+
+    document.addEventListener('focusin', (e) => {
+        if (!resultPanel.open) return;
+        const content = document.getElementById('modal-content');
+        if (content && !content.contains(e.target)) {
+            content.focus({ preventScroll: true });
+        }
+    });
+
+    const sceneScroll = document.getElementById('scene-scroll');
+    sceneScroll?.addEventListener('scroll', () => {
+        if (resultPanel.open && resultPanel.room === gameState.currentLocation &&
+            sceneScroll.scrollTop !== resultPanel.sceneScrollTop) {
+            sceneScroll.scrollTop = resultPanel.sceneScrollTop;
+        }
+    }, { passive: true });
+}
+
+function resetPanelScroll() {
+    const content = document.getElementById('modal-content');
+    const text = document.getElementById('modal-text');
+    if (text) text.scrollTop = 0;
+    if (content) content.scrollTop = 0;
+}
+
+/**
+ * Open the shared result panel.
+ * @param {object} opts
+ * @param {'examination'|'conversation'} opts.kind
+ * @param {string|null} opts.image
+ * @param {string} opts.alt
+ * @param {string} opts.title - header label ("Examination" / "Conversation")
+ * @param {string} opts.heading - object heading or speaker name
+ * @param {Array<{heading?: string, text: string, italic?: boolean}>} opts.sections
+ * @param {string} opts.continueText
+ */
+export function showResultPanel({ kind = 'examination', image = null, alt = '', heading = '', sections = [], continueText = 'Continue' } = {}) {
+    const overlay = document.getElementById('modal-overlay');
+    const content = document.getElementById('modal-content');
+    const text = document.getElementById('modal-text');
+    const actions = document.getElementById('modal-actions');
+    const titleEl = document.getElementById('modal-title');
+    const roomEl = document.getElementById('modal-room');
+    if (!overlay || !content || !text || !actions) return;
+
+    bindResultPanelListeners();
+
+    const alreadyOpen = resultPanel.open;
+    if (!alreadyOpen) {
+        const snap = pendingOpener || {};
+        const sceneScroll = document.getElementById('scene-scroll');
+        resultPanel.sceneScrollTop = snap.sceneScrollTop ?? (sceneScroll ? sceneScroll.scrollTop : 0);
+        resultPanel.windowScrollY = snap.windowScrollY ?? window.scrollY;
+        resultPanel.room = snap.room ?? gameState.currentLocation;
+        resultPanel.opener = snap.button || (document.activeElement !== document.body ? document.activeElement : null);
+        resultPanel.openerActionId = snap.actionId ?? resultPanel.opener?.dataset?.actionId ?? null;
+        resultPanel.openerActionType = snap.actionType ?? resultPanel.opener?.dataset?.actionType ?? null;
+    }
+    pendingOpener = null;
+
+    // Reset any state left by a previous panel
+    content.classList.remove('has-more', 'examination-result', 'conversation-result');
+    content.classList.add(`${kind}-result`);
+    text.replaceChildren();
+
+    if (titleEl) titleEl.textContent = kind === 'conversation' ? 'Conversation' : 'Examination';
+    if (roomEl) roomEl.textContent = currentRoomName();
+
+    const makeSection = (section) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'examination-section';
+        if (section.heading) {
+            const h = document.createElement('div');
+            h.className = kind === 'conversation' ? 'dialogue-speaker' : 'examination-heading';
+            h.textContent = section.heading;
+            wrap.appendChild(h);
+        }
+        const p = document.createElement('div');
+        p.className = kind === 'conversation' ? 'dialogue-text' : 'examination-text';
+        p.textContent = section.text || '';
+        wrap.appendChild(p);
+        return wrap;
+    };
+
+    const rest = [...sections];
+    if (image || heading) {
+        const intro = document.createElement('div');
+        intro.className = 'result-intro';
+        if (image) {
+            const img = document.createElement('img');
+            img.src = image;
+            img.alt = alt || heading || '';
+            img.className = kind === 'conversation' ? 'character-portrait-modal' : 'examination-image';
+            img.addEventListener('load', updatePanelMoreCue);
+            img.addEventListener('error', () => {
+                img.remove();
+                updatePanelMoreCue();
+            });
+            intro.appendChild(img);
+        }
+        const first = rest.shift();
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'result-intro-text';
+        if (heading) {
+            const h = document.createElement('div');
+            h.className = 'result-title';
+            h.textContent = heading;
+            titleWrap.appendChild(h);
+        }
+        if (first) {
+            const p = document.createElement('div');
+            p.className = kind === 'conversation' ? 'dialogue-text' : 'examination-text';
+            p.textContent = first.text || '';
+            titleWrap.appendChild(p);
+        }
+        intro.appendChild(titleWrap);
+        text.appendChild(intro);
+        if (first?.heading && first.heading !== heading) {
+            // keep a distinct section heading if it differs from the intro heading
+        }
+    } else if (rest.length > 0 && heading) {
+        rest[0] = { ...rest[0], heading: rest[0].heading || heading };
+    }
+    for (const section of rest) {
+        if (kind === 'conversation' && !section.heading) {
+            const p = document.createElement('div');
+            p.className = 'dialogue-text';
+            p.textContent = section.text || '';
+            text.appendChild(p);
+        } else {
+            text.appendChild(makeSection(section));
+        }
+    }
+
+    actions.replaceChildren();
+    const continueButton = document.createElement('button');
+    continueButton.type = 'button';
+    continueButton.className = 'choice-button result-continue';
+    continueButton.textContent = continueText;
+    continueButton.addEventListener('click', () => hideModal());
+    actions.appendChild(continueButton);
+
+    content.setAttribute('role', 'dialog');
+    content.setAttribute('aria-modal', 'true');
+    content.setAttribute('aria-labelledby', 'modal-title');
+    content.setAttribute('aria-describedby', 'modal-text');
+    content.setAttribute('tabindex', '-1');
+    text.setAttribute('role', 'region');
+    text.setAttribute('tabindex', '0');
+    text.setAttribute('aria-label', 'Panel text');
+
+    overlay.classList.add('result-open');
+    overlay.classList.remove('hidden');
+    resultPanel.open = true;
+    document.body.classList.add('result-panel-locked');
+    if (!alreadyOpen) setBackgroundInert(true);
+
+    resetPanelScroll();
+    updatePanelMetrics();
+    content.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+        if (!resultPanel.open) return;
+        resetPanelScroll();
+        updatePanelMetrics();
+    });
+}
+
+/**
+ * Show modal dialog (compatibility wrapper around the shared result panel).
+ */
+export function showModal(text, actions = []) {
+    const label = actions[0]?.text || 'Continue';
+    showResultPanel({
+        kind: 'examination',
+        heading: '',
+        sections: [{ text: typeof text === 'string' ? text.replace(/<[^>]*>/g, '') : String(text ?? '') }],
+        continueText: label === 'Understood' ? 'Continue' : label
+    });
+    // Preserve custom callbacks by wrapping Continue
+    const btn = document.querySelector('#modal-actions .result-continue');
+    const cb = actions[0]?.onClick;
+    if (btn && cb) btn.addEventListener('click', () => cb());
+}
+
+function findChoiceButton(actionId, actionType) {
+    if (!actionId) return null;
+    return Array.from(document.querySelectorAll('#choices-container .choice-button')).find(btn =>
+        btn.dataset.actionId === actionId && (!actionType || btn.dataset.actionType === actionType)) || null;
+}
+
+/**
+ * Hide modal dialog / result panel (idempotent)
  */
 export function hideModal() {
-    const modalOverlay = document.getElementById('modal-overlay');
-    if (modalOverlay) {
-        modalOverlay.classList.add('hidden');
+    const overlay = document.getElementById('modal-overlay');
+    if (!overlay) return;
+    const wasOpen = resultPanel.open;
+    overlay.classList.add('hidden');
+    overlay.classList.remove('result-open');
+    document.getElementById('modal-content')?.classList.remove('has-more');
+    document.body.classList.remove('result-panel-locked');
+    if (!wasOpen) return;
+
+    resultPanel.open = false;
+    setBackgroundInert(false);
+
+    const sceneScroll = document.getElementById('scene-scroll');
+    const sameRoom = resultPanel.room === gameState.currentLocation;
+    const replaced = gameState.gameOver || document.body.classList.contains('ending-active') ||
+        document.body.classList.contains('title-active');
+
+    if (!replaced && sameRoom && sceneScroll) {
+        sceneScroll.scrollTop = resultPanel.sceneScrollTop;
+        window.scrollTo(0, resultPanel.windowScrollY);
     }
+
+    let target = null;
+    if (replaced) {
+        target = document.querySelector('.play-again-button') || document.getElementById('title-begin-btn');
+    } else {
+        if (resultPanel.opener && resultPanel.opener.isConnected && resultPanel.opener.closest('#choices-container')) {
+            target = resultPanel.opener;
+        }
+        if (!target) target = findChoiceButton(resultPanel.openerActionId, resultPanel.openerActionType);
+        if (!target) target = document.querySelector('#choices-container .choice-button');
+    }
+    target?.focus({ preventScroll: true });
+
+    if (!replaced && sameRoom && sceneScroll) {
+        sceneScroll.scrollTop = resultPanel.sceneScrollTop;
+    }
+    resultPanel.opener = null;
 }
 
 /**
@@ -767,6 +1112,7 @@ export function renderEnding(endingId) {
     setGamePlaying(false);
     stopMysteryMusic(true);
     document.body.classList.add('ending-active');
+    hideModal();
     
     const roomStage = document.getElementById('room-stage');
     const narrative = document.getElementById('scene-narrative');
@@ -969,75 +1315,79 @@ function checkAccusationReady(onAccuse) {
  * @param {object} result - Result from examineObject()
  */
 export function showExaminationResult(result) {
+    if (!result) return;
     if (result.error) {
-        showModal(result.error, [
-            { text: 'Understood', onClick: null }
-        ]);
-    } else {
-        let modalContent = result.description;
-        
-        // Check if a weapon was found - show weapon image
-        if (result.foundWeapon) {
-            const weaponId = result.foundWeapon.id;
-            const imageKeyMap = {
-                letter_opener: 'evidence_letterOpener',
-                fireplace_poker: 'evidence_firePoker',
-                poison_vial: 'evidence_poisonVial',
-                scalpel: 'evidence_scalpel',
-                kitchen_knife: 'evidence_kitchenKnife'
-            };
-            const imageKey = imageKeyMap[weaponId] || `evidence_${weaponId}`;
-            
-            const weaponImage = getImagePath(imageKey);
-            if (weaponImage) {
-                modalContent = `
-                    <img src="${weaponImage}" alt="${result.foundWeapon.name}" class="examination-image" />
-                    <div class="examination-section">
-                        <div class="examination-heading">Found: ${result.foundWeapon.name}</div>
-                        <div class="examination-text">${result.foundWeapon.description}</div>
-                        ${result.description && result.description !== result.foundWeapon.description ? `<div class="examination-text">${result.description}</div>` : ''}
-                    </div>
-                `;
-            } else {
-                // Fallback if image not found
-                modalContent = `
-                    <div class="examination-section">
-                        <div class="examination-heading">Found: ${result.foundWeapon.name}</div>
-                        <div class="examination-text">${result.foundWeapon.description}</div>
-                        ${result.description && result.description !== result.foundWeapon.description ? `<div class="examination-text">${result.description}</div>` : ''}
-                    </div>
-                `;
-            }
-        }
-        // Check if this is the body - show autopsy image + scenario observation
-        else if (result.name === 'Charles Blackthorn\'s Body' || result.name?.toLowerCase().includes('body')) {
-            const autopsyImage = getImagePath('evidence_body');
-            const observation = result.description || '';
-            const autopsy = result.autopsyText || result.clue?.text || '';
-            modalContent = `
-                ${autopsyImage ? `<img src="${autopsyImage}" alt="Autopsy Report" class="examination-image" />` : ''}
-                <div class="examination-section">
-                    <div class="examination-heading">Body Examination</div>
-                    <div class="examination-text">${observation}</div>
-                </div>
-                ${autopsy ? `<div class="examination-section"><div class="examination-heading">Autopsy Report</div><div class="examination-text">${autopsy}</div></div>` : ''}
-            `;
-        }
-        // Check if this is the portrait object - show image
-        else if (result.name === 'Family Portrait' || result.name?.toLowerCase().includes('portrait')) {
-            const portraitImage = getImagePath('object_portrait');
-            if (portraitImage) {
-                modalContent = `
-                    <img src="${portraitImage}" alt="Family Portrait" class="examination-image" />
-                    <div class="examination-text">${result.description}</div>
-                `;
-            }
-        }
-        
-        showModal(modalContent, [
-            { text: 'Continue', onClick: null }
-        ]);
+        showResultPanel({
+            kind: 'examination',
+            heading: '',
+            sections: [{ text: result.error }],
+            continueText: 'Continue'
+        });
+        return;
     }
+
+    const objectId = result.objectId || null;
+    const name = result.name || '';
+    const isBody = objectId ? objectId === 'body'
+        : (name === "Charles Blackthorn's Body" || name.toLowerCase().includes('body'));
+    const isPortrait = objectId ? objectId === 'portrait'
+        : (name === 'Family Portrait' || name.toLowerCase().includes('portrait'));
+
+    // Body first: the body never presents a weapon
+    if (isBody) {
+        const autopsy = result.autopsyText || result.clue?.text || '';
+        const sections = [{ text: result.description || '' }];
+        if (autopsy) sections.push({ heading: 'Autopsy Report', text: autopsy });
+        showResultPanel({
+            kind: 'examination',
+            image: getImagePath('evidence_body') || null,
+            alt: 'Autopsy Report',
+            heading: 'Body Examination',
+            sections
+        });
+        return;
+    }
+
+    if (result.foundWeapon) {
+        const weaponId = result.foundWeapon.id;
+        const imageKeyMap = {
+            letter_opener: 'evidence_letterOpener',
+            fireplace_poker: 'evidence_firePoker',
+            poison_vial: 'evidence_poisonVial',
+            scalpel: 'evidence_scalpel',
+            kitchen_knife: 'evidence_kitchenKnife'
+        };
+        const imageKey = imageKeyMap[weaponId] || `evidence_${weaponId}`;
+        const sections = [{ text: result.foundWeapon.description }];
+        if (result.description && result.description !== result.foundWeapon.description) {
+            sections.push({ text: result.description });
+        }
+        showResultPanel({
+            kind: 'examination',
+            image: getImagePath(imageKey) || null,
+            alt: result.foundWeapon.name,
+            heading: `Found: ${result.foundWeapon.name}`,
+            sections
+        });
+        return;
+    }
+
+    if (isPortrait) {
+        showResultPanel({
+            kind: 'examination',
+            image: getImagePath('object_portrait') || null,
+            alt: 'Family Portrait',
+            heading: name,
+            sections: [{ text: result.description }]
+        });
+        return;
+    }
+
+    showResultPanel({
+        kind: 'examination',
+        heading: name,
+        sections: [{ text: result.description }]
+    });
 }
 
 /**
@@ -1048,48 +1398,24 @@ export function showInterrogationResult(result) {
     if (!result) {
         return;
     }
-    
-    const suspect = result.suspect;
-    const dialogue = result.dialogue;
-    const suspectId = suspect?.id;
-    
-    // Get character portrait - Eleanor has emotional states
+
+    const suspect = result.suspect || {};
+    const dialogue = result.dialogue || { text: '...' };
+    const suspectId = suspect.id;
+
     let portraitImage = null;
     if (suspectId === 'eleanor') {
         portraitImage = getEleanorPortraitPath();
     } else if (suspectId) {
         portraitImage = getImagePath(`portrait_${suspectId}`);
     }
-    
-    // Create modal content with character image
-    const modalOverlay = document.getElementById('modal-overlay');
-    const modalContent = document.getElementById('modal-content');
-    const modalText = document.getElementById('modal-text');
-    const modalActions = document.getElementById('modal-actions');
-    
-    if (modalOverlay && modalContent && modalText && modalActions) {
-        // Set text with image
-        modalText.innerHTML = `
-            ${portraitImage ? `<img src="${portraitImage}" alt="${suspect.name}" class="character-portrait-modal" />` : ''}
-            <div class="dialogue-speaker">${suspect.name}</div>
-            <div class="dialogue-text">"${dialogue.text}"</div>
-        `;
-        
-        modalActions.innerHTML = '';
-        const continueButton = document.createElement('button');
-        continueButton.className = 'choice-button';
-        continueButton.textContent = 'Continue';
-        continueButton.addEventListener('click', hideModal);
-        modalActions.appendChild(continueButton);
-        
-        modalOverlay.classList.remove('hidden');
-    } else {
-        // Fallback to simple modal
-        showModal(
-            `${suspect.name}\n\n"${dialogue.text}"`,
-            [
-                { text: 'Continue', onClick: null }
-            ]
-        );
-    }
+
+    showResultPanel({
+        kind: 'conversation',
+        image: portraitImage || null,
+        alt: suspect.name || '',
+        heading: suspect.name || '',
+        sections: [{ text: `"${dialogue.text}"` }]
+    });
 }
+

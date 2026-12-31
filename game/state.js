@@ -107,7 +107,7 @@ function applyLegacyAccessors() {
  */
 export function resetGameState() {
     gameState.activeScenario = getRandomScenario();
-    gameState.weaponLocations = randomizeWeaponLocations();
+    gameState.weaponLocations = randomizeWeaponLocations(gameState.activeScenario?.id || null);
     gameState.characterLocations = randomizeCharacterLocations();
     
     gameState.currentLocation = 'grandHall';
