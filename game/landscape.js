@@ -115,6 +115,7 @@ export function initLandscape() {
             if (type === 'drag-start') document.body.classList.add('has-panned');
         }
     });
+    viewport.__pan = pan; // handle for tests and the debug gym
 
     // People in the room never go behind the story panel or the room buttons: the swipe range
     // is cut down so each figure (and its name plate) stays inside the clear part of the screen.
@@ -203,7 +204,6 @@ function flipLabels() {
     if (!layerEl || !isLandscapeLayout()) return;
     const nav = document.getElementById('room-nav');
     const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
-    const limitR = (nr && nr.width ? nr.left : window.innerWidth) - 4;
     layerEl.querySelectorAll('.hotspot:not(.hotspot--talk)').forEach((btn) => {
         const label = btn.querySelector('.hotspot__label');
         const ring = btn.querySelector('.hotspot__ring');
@@ -212,8 +212,9 @@ function flipLabels() {
             const rb = ring.getBoundingClientRect();
             const cx = rb.left + rb.width / 2, cy = rb.top + rb.height / 2;
             const under = cx > nr.left - 6 && cy > nr.top - 6 && cy < nr.bottom + 6;
-            btn.style.visibility = under ? 'hidden' : '';
-            if (under) return;
+            const off = cx < 8 || cx > window.innerWidth - 8;
+            btn.style.visibility = under || off ? 'hidden' : '';
+            if (under || off) return;
         } else if (btn.style.visibility) {
             btn.style.visibility = '';
         }
@@ -222,7 +223,9 @@ function flipLabels() {
             btn.dataset.sideWanted = btn.classList.contains('hotspot--label-top') ? 'top' : btn.classList.contains('hotspot--label-left') ? 'left' : 'right';
         }
         const wanted = btn.dataset.sideWanted;
-        const fits = (r) => r.left >= 4 && r.right <= limitR;
+        label.style.visibility = '';
+        const fits = (r) => r.left >= 4 && r.right <= window.innerWidth - 4
+            && !(nr && nr.width && r.left < nr.right && r.right > nr.left && r.top < nr.bottom && r.bottom > nr.top);
         const apply = (side) => {
             btn.classList.toggle('hotspot--label-left', side === 'left');
             btn.classList.toggle('hotspot--label-top', side === 'top');
@@ -232,7 +235,9 @@ function flipLabels() {
             apply(side);
             if (fits(label.getBoundingClientRect())) return;
         }
+        // no side fits: show the side that overflows least, never under the room buttons
         apply(wanted);
+        label.style.visibility = 'hidden';
     });
 }
 
@@ -318,16 +323,21 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
         btn.classList.add('room-nav__btn');
         navEl.appendChild(btn);
     });
-    if (navEl.children.length > 0) {
-        const mapBtn = document.createElement('button');
+    // The Map button lives in the bottom bar next to Journal and Menu, away from the room buttons and hotspot labels
+    let mapBtn = document.getElementById('room-nav-map');
+    if (!mapBtn) {
+        mapBtn = document.createElement('button');
         mapBtn.type = 'button';
-        mapBtn.className = 'room-nav__map';
+        mapBtn.className = 'hud-journal hud-map';
         mapBtn.id = 'room-nav-map';
         mapBtn.textContent = 'Map';
         mapBtn.setAttribute('aria-label', 'Open the manor map to travel to a visited room');
         mapBtn.addEventListener('click', () => document.dispatchEvent(new CustomEvent('open-map')));
-        navEl.appendChild(mapBtn);
+        const right = document.querySelector('.bottom-right');
+        const journal = document.getElementById('hud-journal-btn');
+        if (right) right.insertBefore(mapBtn, journal || right.firstChild);
     }
+    mapBtn.hidden = navEl.children.length === 0;
     navEl.hidden = navEl.children.length === 0;
     if (needReset && pan) { pan.reset(); autoFrame(); }
     else if (pan) pan.layout({ keepPosition: true });
@@ -335,6 +345,8 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
+    const mb = document.getElementById('room-nav-map');
+    if (mb) mb.hidden = true;
     lastSync = null;
     figuresNow = [];
     if (layerEl) layerEl.innerHTML = '';
