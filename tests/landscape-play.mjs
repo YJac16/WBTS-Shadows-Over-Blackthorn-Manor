@@ -380,7 +380,17 @@ async function tapAction(page, input, vp, actionId, type) {
                     return 'hotspot';
                 }
             }
-            const toRight = !box || box.x < vp.width / 2;
+            let toRight = box ? box.x < vp.width / 2 : false;
+            if (!box) { // ring hidden (under a button or off-screen): head toward where the hotspot stands in the picture
+                const where = await page.evaluate((id) => {
+                    const h = document.querySelector(`#hotspot-layer .hotspot[data-action-id="${id}"]`);
+                    const f = document.querySelector('.room-stage-frame');
+                    if (!h || !f) return null;
+                    const pct = parseFloat(h.style.left) / 100;
+                    return pct * f.getBoundingClientRect().width + (Number(f.dataset.panX) || 0) > innerWidth / 2 ? 'right' : 'left';
+                }, actionId);
+                toRight = where === 'left';
+            }
             await input.drag(toRight ? vp.width * 0.3 : vp.width * 0.8, vp.height * 0.4,
                 toRight ? vp.width * 0.8 : vp.width * 0.3, vp.height * 0.4);
             await waitSettled(page);
