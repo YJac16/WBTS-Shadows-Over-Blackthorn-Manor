@@ -19,6 +19,7 @@ async function start(ctxOpts, room = 'grandHall', people = { eleanor: room }) {
     await page.evaluate(() => localStorage.clear());
     await page.click('#title-begin-btn').catch(async () => page.tap('#title-begin-btn'));
     await page.waitForSelector('#comic-overlay:not([hidden])');
+    await page.waitForTimeout(500);
     await page.evaluate(() => document.getElementById('comic-skip-btn').click());
     await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true);
     const others = ['study', 'kitchen', 'garden', 'corridor', 'servants'].filter((r) => r !== room);
@@ -192,8 +193,12 @@ for (const [w, h] of [[390, 844], [430, 932]]) {
     await page.waitForTimeout(200);
     const spot = page.locator('#hotspot-layer .hotspot[data-action-id="examine_portrait"]');
     if (await spot.count()) {
-        const box = await spot.locator('.hotspot__ring').boundingBox();
-        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        for (let attempt = 0; attempt < 3; attempt += 1) { // the first tap right after a pan can be swallowed by the pan's click guard
+            const box = await spot.locator('.hotspot__ring').boundingBox();
+            await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+            if (await page.waitForSelector('#modal-overlay.result-open', { timeout: 2000 }).then(() => true).catch(() => false)) break;
+            await page.waitForTimeout(600);
+        }
         await page.waitForSelector('#modal-overlay.result-open', { timeout: 3000 });
         await page.evaluate(() => document.querySelector('#modal-actions .result-continue').click());
         await page.waitForFunction(() => document.getElementById('modal-overlay').classList.contains('hidden'));

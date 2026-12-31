@@ -750,12 +750,34 @@ body.ls #modal-overlay {
     background: rgba(0, 0, 0, 0.55);
 }
 
+/* the portrait phone rules (max-width 768px) pin the card BELOW the room band, off a short landscape screen: reset them */
+body.ls #modal-overlay.result-open {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: auto;
+    --ls-card-max: calc(var(--vvh, 100dvh) - var(--ls-bar-h) - 14px);
+}
+body.ls #modal-overlay.result-open.hidden { display: none; }
+body.ls #modal-overlay.result-open #modal-header,
+body.ls #modal-overlay.result-open #modal-fade { display: none; }
+
 body.ls #modal-overlay.result-open #modal-content {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    margin: 0;
+    box-sizing: border-box;
+    min-height: 0;
+    max-height: var(--ls-card-max);
     display: flex;
     flex-direction: column;
     width: min(780px, 100%);
     max-width: 780px;
-    max-height: calc(100dvh - var(--ls-bar-h) - 16px);
     padding: 0;
     overflow: hidden;
     background: #0a0908;
