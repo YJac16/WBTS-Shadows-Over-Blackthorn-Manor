@@ -23,6 +23,7 @@ let layerEl = null;
 let imageEl = null;
 let lastRoomId = null;
 let mq = null;
+let lastSync = null; // [roomId, actions, onAction] of the last syncLandscapeChoices call
 
 export function isLandscapeLayout() {
     return document.body.classList.contains('ls');
@@ -41,7 +42,21 @@ function applyMode() {
     const was = isLandscapeLayout();
     document.body.classList.toggle('ls', on);
     if (pan) pan.setEnabled(on);
-    if (on !== was) restoreNavButtons(!on);
+    if (on !== was) {
+        restoreNavButtons(!on);
+        // Coming back to landscape: put the room buttons back in the right-edge column now,
+        // instead of waiting for the next action to re-render.
+        if (on && lastSync) syncLandscapeChoices(...lastSync);
+    }
+    updateHintText();
+}
+
+/** "drag" with a mouse, "swipe" with a finger. */
+function updateHintText() {
+    const hint = document.getElementById('swipe-hint');
+    if (!hint) return;
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    hint.textContent = coarse ? 'swipe to look' : 'drag to look';
 }
 
 /** Put room buttons back in the normal choices list (legacy layout). */
@@ -113,6 +128,7 @@ export function initLandscape() {
  * relocates navigation buttons and hides choices that a hotspot already covers.
  */
 export function syncLandscapeChoices(roomId, actions, onAction) {
+    lastSync = [roomId, actions, onAction];
     const covered = renderHotspots(layerEl, roomId, actions, onAction);
 
     if (pan) {
@@ -147,6 +163,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
+    lastSync = null;
     if (layerEl) layerEl.innerHTML = '';
     if (navEl) {
         navEl.innerHTML = '';

@@ -214,6 +214,33 @@ async function testHotspotTap(page, input, vp) {
     log('  hotspot tap ok (same action + cost as the choice button)');
 }
 
+// ---- 2b. rotate to portrait and back restores the landscape layout at once ----
+
+async function testRotateRoundTrip(page, input, vp) {
+    const navCount = await page.locator('#room-nav .choice-button').count();
+    assert.ok(navCount >= 1, 'room buttons start in the right-edge column');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('body.ls').count(), 0, 'portrait leaves landscape mode');
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.waitForTimeout(500); // no action in between: the layout must restore by itself
+    assert.equal(await page.locator('body.ls').count(), 1, 'landscape mode is back');
+    assert.equal(await page.locator('#room-nav .choice-button').count(), navCount, 'room buttons are back in the column');
+    assert.equal(await page.locator('#choices-container .choice-button[data-action-type="navigate"]').count(), 0,
+        'no room buttons left inside the story panel');
+    const hot = page.locator('.hotspot[data-action-id="examine_portrait"] .hotspot__ring');
+    let box = await hot.boundingBox();
+    for (let i = 0; i < 3 && (!box || box.x < 8 || box.x + box.width > vp.width - 8); i += 1) {
+        await input.drag(vp.width * 0.3, vp.height * 0.4, vp.width * 0.8, vp.height * 0.4);
+        await waitSettled(page);
+        box = await hot.boundingBox();
+    }
+    const topEl = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'covered by something else',
+        [box.x + box.width / 2, box.y + box.height / 2]);
+    assert.equal(topEl, 'examine_portrait', 'the portrait hotspot is not covered after the round trip');
+    log('  rotate round trip ok: room buttons and hotspot restored without an action');
+}
+
 // ---- 3. comic ---------------------------------------------------------------
 
 async function testComic(page, input, vp) {
@@ -423,6 +450,18 @@ async function playthrough(page, input, vp) {
     await input.tap(accuseBtn);
     await page.waitForSelector('[data-suspect-id]', { timeout: 5000 });
     await shot(page, 'accusation', vp);
+    const gaps = await page.evaluate(() => {
+        const rects = Array.from(document.querySelectorAll('[data-suspect-id]')).map((b) => b.getBoundingClientRect());
+        const out = [];
+        for (let i = 1; i < rects.length; i += 1) {
+            const a = rects[i - 1];
+            const b = rects[i];
+            const sameRow = Math.abs(a.top - b.top) < 4;
+            out.push(sameRow ? b.left - a.right : b.top - a.bottom);
+        }
+        return out;
+    });
+    assert.ok(gaps.length >= 3 && gaps.every((g) => g >= 8), `accusation buttons need a gap of at least 8px, got ${gaps.map((g) => Math.round(g))}`);
     const suspectBtn = page.locator(`[data-suspect-id="${scenario.culprit}"]`);
     await suspectBtn.scrollIntoViewIfNeeded();
     await input.tap(suspectBtn);
@@ -441,6 +480,32 @@ async function playthrough(page, input, vp) {
     await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true, null, { timeout: 8000 });
     await page.waitForTimeout(300);
     await shot(page, 'ending', vp);
+
+    const endingHtml = await page.locator('.ending-text').innerHTML();
+    assert.ok(!endingHtml.includes('**'), 'no literal ** left in the ending text');
+    assert.ok(/<strong>TRUE ENDING: Justice Served<\/strong>/.test(endingHtml), 'TRUE ENDING line is bold');
+
+    // narrow portrait (phone held upright): the last line must be reachable and a cue shown while it is below the fold
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const dismiss = page.locator('#rotate-dismiss');
+    if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+    await page.waitForTimeout(300);
+    const cue = await page.evaluate(() => {
+        const n = document.querySelector('#scene-narrative.ending-scene');
+        const c = n.querySelector('.ending-more-cue');
+        const overflow = n.scrollHeight - n.clientHeight > 4;
+        const shown = getComputedStyle(c).opacity === '1';
+        n.scrollTop = n.scrollHeight;
+        n.dispatchEvent(new Event('scroll'));
+        const strong = n.querySelector('.ending-text strong').getBoundingClientRect();
+        const box = n.getBoundingClientRect();
+        return { overflow, shown, lastLineVisible: strong.bottom <= box.bottom + 1 && strong.top >= box.top - 1,
+            shownAtEnd: getComputedStyle(c).opacity };
+    });
+    if (cue.overflow) assert.ok(cue.shown, 'scroll cue shown while text is below the fold');
+    assert.ok(cue.lastLineVisible, 'last ending line can be scrolled into view');
+    await page.setViewportSize({ width: vp.width, height: vp.height });
 
     const endingComic = requests.filter((c) => c !== 'cs-01');
     assert.ok(endingComic.some((c) => ['cs-02', 'cs-03', 'cs-04', 'cs-05', 'cs-06'].includes(c)),
@@ -473,8 +538,11 @@ for (const vp of VIEWPORTS) {
         await testComic(page, input, vp);
         await page.waitForSelector('#room-nav .choice-button');
         await shot(page, 'hall-start', vp);
+        const hint = await page.locator('#swipe-hint').textContent();
+        assert.equal(hint, vp.touch ? 'swipe to look' : 'drag to look', 'hint matches the input type');
         await testPan(page, input, vp);
         await testHotspotTap(page, input, vp);
+        await testRotateRoundTrip(page, input, vp);
         await ctx.close();
 
         // full playthrough on a clean context

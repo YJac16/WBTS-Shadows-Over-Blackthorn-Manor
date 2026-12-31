@@ -2282,3 +2282,55 @@ body.result-panel-locked #scene-scroll {
         text-align: center;
     }
 }
+
+/* Accusation: real gaps between the suspect / weapon buttons so they are easy to tap */
+.accuse-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.accuse-options > h3,
+.accuse-options > p {
+    flex: 0 0 100%;
+}
+
+.accuse-options > .choice-button {
+    margin: 0;
+}
+
+/* Ending text: cue while more text is below the fold */
+.ending-more-cue {
+    display: none;
+}
+
+#scene-narrative.ending-scene .ending-more-cue {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    flex: 0 0 auto;
+    align-self: center;
+    margin-top: 0.4rem;
+    padding: 0.25rem 0.9rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    color: #e9d9b4;
+    background: rgba(8, 8, 10, 0.92);
+    border: 1px solid rgba(201, 168, 106, 0.45);
+    border-radius: 999px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+#scene-narrative.ending-scene.has-more-below .ending-more-cue {
+    opacity: 1;
+}
+
+#scene-narrative.ending-scene.has-more-below {
+    box-shadow: inset 0 -22px 16px -14px rgba(201, 168, 106, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #scene-narrative.ending-scene .ending-more-cue { transition: none; }
+}

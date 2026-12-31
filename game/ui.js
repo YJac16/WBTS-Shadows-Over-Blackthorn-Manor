@@ -1102,6 +1102,35 @@ export function hideModal() {
 }
 
 /**
+ * Ending text is stored with **bold** markers; show them as bold, wording untouched.
+ */
+function formatEndingText(text) {
+    return String(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+/**
+ * Show a cue while the ending text has more below the fold.
+ */
+let endingCueResizeBound = false;
+function bindEndingMoreCue(narrative) {
+    const update = () => {
+        const more = narrative.scrollHeight - narrative.clientHeight - narrative.scrollTop > 4;
+        narrative.classList.toggle('has-more-below', more);
+    };
+    narrative.onscroll = update;
+    narrative.querySelectorAll('img').forEach((img) => img.addEventListener('load', update));
+    if (!endingCueResizeBound) {
+        endingCueResizeBound = true;
+        window.addEventListener('resize', () => {
+            const el = document.querySelector('#scene-narrative.ending-scene');
+            if (el && typeof el.onscroll === 'function') el.onscroll();
+        });
+    }
+    requestAnimationFrame(update);
+    setTimeout(update, 300);
+}
+
+/**
  * Render ending
  * @param {string} endingId - ID of the ending
  */
@@ -1137,8 +1166,11 @@ export function renderEnding(endingId) {
         narrative.innerHTML = `
             ${endingImage ? `<img src="${endingImage}" alt="${ending.title}" class="ending-image" />` : ''}
             <h2>${ending.title}</h2>
-            <div class="ending-text" style="white-space: pre-line; line-height: 1.8;">${ending.text}</div>
+            <div class="ending-text" style="white-space: pre-line; line-height: 1.8;">${formatEndingText(ending.text)}</div>
+            <div class="ending-more-cue" aria-hidden="true">Scroll for more \u2193</div>
         `;
+        narrative.scrollTop = 0;
+        bindEndingMoreCue(narrative);
     }
     
     if (choicesContainer) {
@@ -1186,6 +1218,7 @@ export function renderAccusationInterface(accusationData, onAccuse) {
     
     // Create suspect selection
     const suspectSection = document.createElement('div');
+    suspectSection.className = 'accuse-options';
     suspectSection.innerHTML = '<h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Who is the murderer?</h3>';
     
     accusationData.suspects.forEach(suspect => {
@@ -1209,6 +1242,7 @@ export function renderAccusationInterface(accusationData, onAccuse) {
     
     // Create weapon selection
     const weaponSection = document.createElement('div');
+    weaponSection.className = 'accuse-options';
     weaponSection.innerHTML = '<h3 style="margin: 1.5rem 0 1rem 0; font-size: 1.1rem;">What was the murder weapon?</h3>';
     
     if (accusationData.weapons.length === 0) {
