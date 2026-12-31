@@ -160,8 +160,8 @@ body.ls .athariq-bar__mute[aria-pressed="true"]::before {
 
 /* Game container becomes a fixed full-screen layer under the bar */
 body.ls #app {
-    height: 100dvh;
-    max-height: 100dvh;
+    height: var(--vvh, 100dvh);
+    max-height: var(--vvh, 100dvh);
 }
 
 body.ls:not(.ending-active) #game-container {
@@ -197,6 +197,12 @@ body.ls:not(.ending-active) #game-content {
 body.ls:not(.ending-active) #room-stage {
     position: absolute;
     inset: 0;
+    /* the portrait phone rules (max-width 768px) give the stage a fixed band height: landscape fills the real viewport */
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    flex: none;
+    pointer-events: auto;
     display: block;
     padding: 0;
     margin: 0;
@@ -217,6 +223,10 @@ body.ls:not(.ending-active) #room-stage .location {
 body.ls:not(.ending-active) .room-stage-frame {
     position: absolute;
     inset: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    flex: none;
     max-height: none;
     border-radius: 0;
     overflow: hidden;
@@ -257,6 +267,7 @@ body.ls:not(.ending-active) #room-stage .room-image {
     object-fit: fill;
     border-radius: 0;
     margin: 0;
+    transform: none; /* the portrait phone rules centre the picture with translateX(-50%) */
     pointer-events: none;
 }
 
@@ -456,6 +467,7 @@ body.ls:not(.ending-active):not(.title-active):not(.accusation-active) #scene-sc
     left: var(--ls-inset-l);
     bottom: calc(var(--ls-hud-h) + 2px);
     width: min(44vw, 440px);
+    height: auto;
     max-height: calc(100% - var(--ls-hud-h) - 56px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -665,6 +677,23 @@ body.ls.accusation-active:not(.ending-active) #scene-scroll {
 
     body.ls:not(.ending-active):not(.title-active):not(.accusation-active) #scene-scroll {
         width: min(46vw, 420px);
+    }
+}
+
+/* Very short screens (mobile Safari with its toolbars showing): tighter room buttons that always fit
+   between the top bar and the bottom bar */
+@media (orientation: landscape) and (max-height: 360px) {
+    body.ls:not(.ending-active):not(.title-active):not(.accusation-active) .room-nav:not([hidden]) {
+        top: calc(var(--ls-bar-h) + 8px);
+        gap: 4px;
+        max-height: calc(var(--vvh, 100dvh) - var(--ls-bar-h) - var(--ls-hud-h) - 16px);
+    }
+    .room-nav .choice-button.room-nav__btn {
+        min-height: 30px;
+        flex: 1 1 0;
+        max-height: 40px;
+        padding: 0.15rem 0.4rem;
+        font-size: 0.8rem;
     }
 }
 
@@ -1045,10 +1074,16 @@ body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-a
     bottom: auto;
     width: max(150px, calc(50vw - 170px));
     max-width: none;
+    height: auto;
+    min-height: 0;
     max-height: 130px;
     overflow: hidden;
     background: transparent;
     border: 0;
+}
+body.ls.panel-collapsed.chips-bottom:not(.ending-active):not(.accusation-active):not(.title-active) #scene-scroll {
+    top: auto;
+    bottom: calc(var(--ls-hud-h) + 2px);
 }
 body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #scene-narrative { display: none; }
 body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #choices-container {
@@ -1095,3 +1130,10 @@ body.ls .panel-toggle:not([hidden]) {
 /* Exits and objects sit above the people, so a figure never hides a door */
 .hotspot--door { z-index: 4; }
 .hotspot--talk { z-index: 5; }
+
+/* The portrait phone layout (max-width 768px) masks the top of the story column by the stage height: landscape has no such band */
+body.ls:not(.ending-active) #scene-scroll,
+body.ls:not(.ending-active) #scene-scroll.has-more-below {
+    -webkit-mask-image: none;
+    mask-image: none;
+}

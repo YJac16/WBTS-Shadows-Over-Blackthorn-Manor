@@ -105,17 +105,22 @@ for (const room of ROOMS) {
                 if (stop === 'start') {
                     // opening view: nothing active is hidden under the open story panel, and every action can be reached
                     const panel = document.getElementById('scene-scroll');
-                    const panelBox = panel && panel.getClientRects().length > 0 ? box(panel) : null;
+                    const folded = document.body.classList.contains('panel-collapsed');
+                    // folded: only the chips themselves cover anything (the strip around them is empty)
+                    const covers = folded ? [...document.querySelectorAll('#choices-container .choice-button:not(.is-hotspot-covered)')].filter((b) => b.getClientRects().length).map(box) : (panel && panel.getClientRects().length > 0 ? [box(panel)] : []);
+                    const under = (px, py) => covers.some((c) => px > c.left && px < c.right && py > c.top && py < c.bottom);
+                    const panelBox = covers.length ? { left: Math.min(...covers.map((c) => c.left)), right: Math.max(...covers.map((c) => c.right)), top: Math.min(...covers.map((c) => c.top)), bottom: Math.max(...covers.map((c) => c.bottom)) } : null;
                     document.querySelectorAll('#hotspot-layer .hotspot--examine, #hotspot-layer .hotspot--talk').forEach((h) => {
                         if (getComputedStyle(h).visibility === 'hidden') return;
                         const r = box(h.querySelector('.hotspot__ring'));
                         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-                        if (panelBox && cx > panelBox.left && cx < panelBox.right && cy > panelBox.top && cy < panelBox.bottom) out.push(`${h.dataset.actionId}: under the story panel at the opening view`);
+                        const keptButton = document.querySelector(`#choices-container .choice-button[data-action-id="${h.dataset.actionId}"]:not(.is-hotspot-covered)`); // an object held at the screen edge keeps its own button
+                        if (!keptButton && under(cx, cy)) out.push(`${h.dataset.actionId}: under the story panel at the opening view`);
                     });
                     document.querySelectorAll('#hotspot-layer .figure').forEach((f) => {
                         const fb = box(f);
                         const face = { left: fb.left + fb.width * 0.3, right: fb.right - fb.width * 0.3, top: fb.top, bottom: fb.top + fb.height * 0.2 };
-                        if (panelBox && hit(face, panelBox)) out.push('a face is under the story panel at the opening view');
+                        if (covers.some((c) => hit(face, c))) out.push('a face is under the story panel at the opening view');
                     });
                     document.querySelectorAll('#choices-container .choice-button:not(.is-hotspot-covered)').forEach((b) => {
                         const r = b.getBoundingClientRect();

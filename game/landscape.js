@@ -191,7 +191,17 @@ export function initLandscape() {
     }
 
     // Keep fullscreen-ish sizing correct as mobile browser chrome moves
-    window.addEventListener('orientationchange', () => setTimeout(() => pan.layout(), 250));
+    const syncViewport = () => {
+        const vv = window.visualViewport;
+        document.documentElement.style.setProperty('--vvh', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+        pan.layout();
+        layoutBubbles(layerEl);
+        scheduleLabelFlip();
+        updatePanelToggle();
+    };
+    syncViewport();
+    ['resize', 'orientationchange'].forEach((ev) => window.addEventListener(ev, () => { syncViewport(); setTimeout(syncViewport, 250); }));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { syncViewport(); setTimeout(syncViewport, 250); });
 }
 
 /**
@@ -317,7 +327,7 @@ function updatePanelToggle() {
     const panel = document.getElementById('scene-scroll');
     const pr = panel && panel.getClientRects().length > 0 ? panel.getBoundingClientRect() : null;
     const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
-    if (collapsed && pr) { // the chip strip hangs at the top: put the handle under it
+    if (collapsed && pr && !document.body.classList.contains('chips-bottom')) { // the chip strip hangs at the top: put the handle under it
         toggleEl.style.top = `${Math.round(pr.bottom + 4)}px`;
         toggleEl.style.bottom = 'auto';
     } else {
@@ -376,11 +386,37 @@ function autoFrame() {
     let best = search(pr);
     let fold = false;
     if (!panelUserToggled && pr && best && best.clear < targets.length) {
-        const free = search(null);
+        // folded: the chip strip (top-left, one row per leftover action) still takes a little room
+        const chips = document.querySelectorAll('#choices-container .choice-button:not(.is-hotspot-covered)').length;
+        const rootStyle = getComputedStyle(document.documentElement);
+        const stripW = Math.max(150, window.innerWidth / 2 - 170) + 14;
+        const stripH = Math.min(130, chips * 39);
+        const topY = (parseFloat(rootStyle.getPropertyValue('--ls-top-h')) || 34) + 8;
+        const hudH = parseFloat(rootStyle.getPropertyValue('--ls-hud-h')) || 44;
+        let free = null;
+        if (!chips) free = search(null);
+        else {
+            // the chip strip hangs top-left or, when that is worse, bottom-left: take whichever frees more
+            const atTop = search({ left: 0, right: stripW, top: topY, bottom: topY + stripH });
+            const atBottom = search({ left: 0, right: stripW, top: window.innerHeight - hudH - 2 - stripH, bottom: window.innerHeight - hudH - 2 });
+            free = atBottom && (!atTop || atBottom.clear > atTop.clear) ? atBottom : atTop;
+        }
         if (free && free.clear > best.clear) { best = free; fold = true; }
     }
     if (best && Math.abs(best.cand - base) > 1) pan.setX(best.cand);
     if (!panelUserToggled) document.body.classList.toggle('panel-collapsed', fold);
+    // folded: the chip strip hangs top-left; if that would sit on an active object or a face, drop it to the bottom-left
+    document.body.classList.remove('chips-bottom');
+    const strip = document.body.classList.contains('panel-collapsed') ? document.getElementById('scene-scroll') : null;
+    if (strip && strip.getClientRects().length > 0) {
+        const sb = strip.getBoundingClientRect();
+        const dx = pan.x - base; // targets were measured before the view moved
+        const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
+        const topBox = { left: sb.left, right: sb.right, top: sb.top, bottom: sb.bottom };
+        const bottomBox = { left: sb.left, right: sb.right, bottom: window.innerHeight - hud - 2, top: window.innerHeight - hud - 2 - sb.height };
+        const count = (box) => targets.filter((t) => hit(box, t.cx + dx, t.cy, t.r, t.ry)).length;
+        if (count(bottomBox) < count(topBox)) document.body.classList.add('chips-bottom');
+    }
     updatePanelToggle();
     flipLabels();
 }
@@ -446,7 +482,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
-    document.body.classList.remove('panel-collapsed');
+    document.body.classList.remove('panel-collapsed', 'chips-bottom');
     if (toggleEl) toggleEl.hidden = true;
     const mb = document.getElementById('room-nav-map');
     if (mb) mb.hidden = true;

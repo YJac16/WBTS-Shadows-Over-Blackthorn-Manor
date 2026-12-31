@@ -366,9 +366,15 @@ async function tapAction(page, input, vp, actionId, type) {
             if (okPos && !underPanel2) {
                 await waitSettled(page);
                 const box2 = await ring.boundingBox();
-                const cx = box2.x + box2.width / 2, cy = box2.y + box2.height / 2;
-                const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'other',
-                    [cx, cy]);
+                // tap the centre of the painted box; where a neighbouring object overlaps it, any point that is its own
+                const probe = (fx, fy) => [box2.x + box2.width * fx, box2.y + box2.height * fy];
+                let [cx, cy] = probe(0.5, 0.5);
+                let top = 'other';
+                for (const [fx, fy] of [[0.5, 0.5], [0.5, 0.75], [0.75, 0.75], [0.25, 0.75], [0.75, 0.5], [0.25, 0.5], [0.5, 0.25], [0.75, 0.25], [0.25, 0.25]]) {
+                    const [px, py] = probe(fx, fy);
+                    top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'other', [px, py]);
+                    if (top === actionId) { cx = px; cy = py; break; }
+                }
                 if (top === actionId) {
                     await input.tapAt(cx, cy);
                     if (type !== 'navigate' && !(await page.waitForSelector('#modal-overlay.result-open', { timeout: 900 }).catch(() => null))) {

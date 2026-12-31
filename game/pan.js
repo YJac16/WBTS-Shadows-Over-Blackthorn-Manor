@@ -233,7 +233,24 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     const onPointerUp = (e) => endGesture(e, false);
     const onPointerCancel = (e) => endGesture(e, true);
     const onDragStart = (e) => e.preventDefault(); // stop the browser's native image drag
-    const onResize = () => layout({ keepPosition: true });
+    // Mobile Safari moves its toolbars without always sending a timely resize, and reports the new height late:
+    // re-measure on every signal (window, visualViewport, orientation, the frame's own size) and once more shortly after.
+    let settleTimers = [];
+    const relayout = () => layout({ keepPosition: true });
+    const onResize = () => {
+        relayout();
+        requestAnimationFrame(relayout);
+        settleTimers.forEach(clearTimeout);
+        settleTimers = [120, 400].map((ms) => setTimeout(relayout, ms));
+    };
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => relayout());
+        resizeObserver.observe(viewport);
+    }
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (vv) vv.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
 
     viewport.addEventListener('pointerdown', onPointerDown);
     viewport.addEventListener('pointermove', onPointerMove);
@@ -285,6 +302,10 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
             viewport.removeEventListener('keydown', onKeyDown);
             viewport.removeEventListener('dragstart', onDragStart);
             window.removeEventListener('resize', onResize);
+            window.removeEventListener('orientationchange', onResize);
+            if (vv) vv.removeEventListener('resize', onResize);
+            if (resizeObserver) resizeObserver.disconnect();
+            settleTimers.forEach(clearTimeout);
         }
     };
 }
