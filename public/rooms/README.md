@@ -167,3 +167,50 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 - `go_corridor` ("Return to Corridor"): 575,140,750,770 tap 660,460
 - `examine_medical_supplies` ("Examine medical supplies", glass cabinet on the back wall): 1630,265,1965,740 tap 1800,470
 - `examine_medical_bag` ("Examine the medical bag", table on the right): 2405,605,2590,735 tap 2495,670
+
+## Upstairs Corridor
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `corridor.jpg` — source JPEG
+- `corridor.webp` — high-quality WebP copy of the same image
+- `corridor-hotspots.json` — hotspot boxes and tap points
+
+The current Upstairs Corridor view still loads `public/upstairs corridor.jpg` through `room_corridor` in `game/media.js`. Leave that older file in place. Point the landscape corridor view at `rooms/corridor.jpg` or `rooms/corridor.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Upstairs Corridor hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_hall` ("Return to Grand Hall", staircase): 0,70,1000,1024 tap 430,620
+- `go_eleanor_room` ("Go to Eleanor's Room"): 1025,185,1245,700 tap 1155,430
+- `go_marcus_room` ("Go to Victor's Room"): 1710,195,1885,690 tap 1798,450
+- `go_medical_room` ("Go to Medical Room"): 2135,110,2385,775 tap 2260,450
+
+## Eleanor's Bedroom
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `eleanorRoom.jpg` — source JPEG
+- `eleanorRoom.webp` — high-quality WebP copy of the same image
+- `eleanorRoom-hotspots.json` — hotspot boxes and tap points
+
+The current Eleanor's Bedroom view still loads `public/Eleanors_room.jpg` through `room_eleanorRoom` in `game/media.js`. Leave that older file in place. Point the landscape Eleanor's Bedroom view at `rooms/eleanorRoom.jpg` or `rooms/eleanorRoom.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Eleanor's Bedroom hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_corridor` ("Return to Corridor"): 640,130,910,770 tap 775,470
+- `examine_vanity` ("Examine the vanity"): 1690,300,2160,880 tap 1920,560
+- `examine_letter` ("Read the letter"): 1455,400,1605,510 tap 1528,500
