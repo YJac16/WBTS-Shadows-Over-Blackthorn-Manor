@@ -97,3 +97,9 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 - `examine_cabinet` ("Search the cabinets"): 762,42,1004,826 tap 885,430
 - `go_servants` ("Go to Servants' Quarters"): 2056,66,2316,826 tap 2186,470
 - `examine_kettle` ("Examine the kettle"): 2478,446,2632,592 tap 2556,530
+
+## Study and Kitchen panoramas (wired)
+`study.webp/jpg` and `kitchen.webp/jpg` are listed in `ROOM_ART` (game/media.js). Their hotspot boxes come from
+`study-hotspots.json` / `kitchen-hotspots.json`, converted to percent in `PANORAMA_HOTSPOTS` (game/hotspots.js);
+figures stand at the centre of the figure floor. Remove a room's `ROOM_ART` entry and the old 4:3 picture and
+its older hotspot layout (`LEGACY_HOTSPOTS`) are used again.

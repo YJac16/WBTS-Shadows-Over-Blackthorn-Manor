@@ -308,8 +308,8 @@ export function stopAllAudio() {
  */
 export const ROOM_ART = {
     grandHall: { webp: '/rooms/grandHall.webp', jpg: '/rooms/grandHall.jpg' },
-    study: null,
-    kitchen: null,
+    study: { webp: '/rooms/study.webp', jpg: '/rooms/study.jpg' },
+    kitchen: { webp: '/rooms/kitchen.webp', jpg: '/rooms/kitchen.jpg' },
     servants: null,
     corridor: null,
     eleanorRoom: null,

@@ -16,7 +16,7 @@
  *                                            that character's figure (see ROOM_FIGURES).
  *   anchorY: 0..1                            optional vertical framing for the pan
  */
-import { getImagePath, assetUrl } from './media.js';
+import { getImagePath, assetUrl, ROOM_ART } from './media.js';
 
 /**
  * Standing spots for examine hotspots in every room. They sit in two clusters either side of the
@@ -37,6 +37,37 @@ function spotsFor(actionIds) {
 
 const ROOM_FRAME_Y = 0.96;
 
+/** Layouts for rooms still using the older 4:3 picture. A room with a panorama in ROOM_ART uses ROOM_HOTSPOTS instead. */
+const LEGACY_HOTSPOTS = {
+    study: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_body', 'examine_desk', 'examine_books', 'examine_fireplace']), talkSlots: [] },
+    kitchen: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_kettle', 'examine_cabinet', 'examine_pantry']), talkSlots: [] }
+};
+
+/** Painted-panorama layouts, from the art team's hotspot JSON (boxes on 3072x1024, converted to percent). */
+const PANORAMA_HOTSPOTS = {
+    study: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_hall', x: 39.18, y: 45.75, w: 7.32, h: 61.82, label: "Return to Grand Hall", side: 'left' },
+            { actionId: 'examine_body', x: 70.31, y: 73.93, w: 16.60, h: 50.59, label: "Examine the body", side: 'left' },
+            { actionId: 'examine_desk', x: 84.15, y: 78.61, w: 9.96, h: 40.04, label: "Search the desk", side: 'left' },
+            { actionId: 'examine_books', x: 26.27, y: 40.62, w: 10.09, h: 77.34, label: "Examine the bookshelf", side: 'right' },
+            { actionId: 'examine_fireplace', x: 10.55, y: 54.59, w: 21.09, h: 79.88, label: "Examine the fireplace", side: 'right' }
+        ],
+        talkSlots: []
+    },
+    kitchen: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_hall', x: 13.51, y: 46.58, w: 8.66, h: 75.20, label: "Return to Grand Hall", side: 'right' },
+            { actionId: 'examine_cabinet', x: 28.74, y: 42.38, w: 7.88, h: 76.56, label: "Search the cabinets", side: 'right' },
+            { actionId: 'go_servants', x: 71.16, y: 43.55, w: 8.46, h: 74.22, label: "Go to Servants' Quarters", side: 'right' },
+            { actionId: 'examine_kettle', x: 83.17, y: 50.68, w: 5.01, h: 14.26, label: "Examine the kettle", side: 'left' }
+        ],
+        talkSlots: []
+    }
+};
+
 export const ROOM_HOTSPOTS = {
     // Positions on the approved 3072x1024 Grand Hall panorama (percent of the image).
     // The portrait box is x 358-723, y 198-684 px: centre 17.59% across, 43.07% down.
@@ -52,8 +83,6 @@ export const ROOM_HOTSPOTS = {
         ],
         talkSlots: []
     },
-    study: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_body', 'examine_desk', 'examine_books', 'examine_fireplace']), talkSlots: [] },
-    kitchen: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_kettle', 'examine_cabinet', 'examine_pantry']), talkSlots: [] },
     servants: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_chest', 'examine_window', 'examine_servants_bed']), talkSlots: [] },
     corridor: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_gallery', 'examine_side_table', 'examine_linen']), talkSlots: [] },
     eleanorRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_vanity', 'examine_letter', 'examine_wardrobe']), talkSlots: [] },
@@ -85,8 +114,8 @@ export const ROOM_HOTSPOTS = {
 export const ROOM_FIGURES = {
     // standing on the floor of the Grand Hall panorama (floor runs from about y 82% to the bottom edge)
     grandHall:   { x: 47, y: 85, h: 50, anchorY: 0.95 },
-    study:       { x: 60, y: 90, h: 26, anchorY: 0.88 },
-    kitchen:     { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    study:       { x: 56, y: 85, h: 50, anchorY: 0.95 },
+    kitchen:     { x: 50, y: 85, h: 50, anchorY: 0.95 },
     corridor:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
     servants:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
     medicalRoom: { x: 60, y: 90, h: 26, anchorY: 0.90 },
@@ -152,7 +181,8 @@ export function shortNavLabel(action) {
 
 export function roomConfig(roomId) {
     // Rooms with only figures (no object hotspots) still get an empty config so talk hotspots resolve.
-    return ROOM_HOTSPOTS[roomId] || (ROOM_FIGURES[roomId] ? { objects: [], talkSlots: [] } : null);
+    if (PANORAMA_HOTSPOTS[roomId] && ROOM_ART[roomId]) return PANORAMA_HOTSPOTS[roomId];
+    return ROOM_HOTSPOTS[roomId] || LEGACY_HOTSPOTS[roomId] || (ROOM_FIGURES[roomId] ? { objects: [], talkSlots: [] } : null);
 }
 
 /**
@@ -282,7 +312,9 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     layer.innerHTML = '';
     const covered = new Set();
 
-    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure, side, box, label: labelText }) => {
+    const spots = resolveHotspots(roomId, actions);
+    const hasFigures = spots.some((h) => h.kind === 'talk');
+    spots.forEach(({ action, x, y, kind, figure, side, box, label: labelText }) => {
         const figureEl = figure ? buildFigure(figure) : null;
         if (figureEl) layer.appendChild(figureEl);
         const button = document.createElement('button');
@@ -320,7 +352,10 @@ export function renderHotspots(layer, roomId, actions, onAction) {
             figureEl.addEventListener('figure-ready', () => placeBesideHead(layer, figureEl, button, figure), { once: true });
         }
         layer.appendChild(button);
-        if (kind !== 'door') covered.add(action.id); // a door hotspot keeps its room button too
+        // A door hotspot keeps its room button. An object near either far edge can be out of reach
+        // while someone stands in the room (they limit the swipe), so it keeps its button as well.
+        const farRight = kind === 'examine' && (x > 78 || x < 20) && hasFigures;
+        if (kind !== 'door' && !farRight) covered.add(action.id);
     });
 
     return covered;

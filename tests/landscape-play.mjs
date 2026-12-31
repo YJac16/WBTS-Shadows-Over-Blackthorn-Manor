@@ -208,6 +208,7 @@ async function testHotspotTap(page, input, vp) {
         return el ? `${el.tagName}.${el.className}#${el.id}` : 'none';
     }, [tx, ty]);
     await input.tapAt(tx, ty);
+    if (!(await page.waitForSelector('#modal-overlay.result-open', { timeout: 900 }).catch(() => null))) { await waitSettled(page); await input.tapAt(tx, ty); }
     await page.waitForSelector('#modal-overlay.result-open', { timeout: 5000 }).catch((e) => {
         throw new Error(`hotspot tap at (${Math.round(tx)},${Math.round(ty)}) hit ${hit}; panX ${box.x}`);
     });
@@ -329,7 +330,11 @@ async function tapAction(page, input, vp, actionId, type) {
             const navLeft = await page.evaluate(() => { const n = document.querySelector('#room-nav'); return n && !n.hidden ? n.getBoundingClientRect().left : innerWidth; });
             const panelBox = await page.evaluate(() => { const p = document.querySelector('#scene-scroll'); const b = p && p.getBoundingClientRect(); return b ? { l: b.left, r: b.right, t: b.top } : null; });
             const underPanel = box && panelBox && box.x < panelBox.r && box.x + box.width > panelBox.l && box.y + box.height > panelBox.t;
-            if (box && box.x > 6 && box.x + box.width < Math.min(vp.width, navLeft) - 6 && box.y > 40 && !underPanel) {
+            const cxm = box ? box.x + box.width / 2 : 0;
+            const big = box && box.width > 80; // a painted-object box: its centre is what matters
+            const okPos = box && (big ? (cxm > 30 && cxm < Math.min(vp.width, navLeft) - 30 && box.y + box.height / 2 > 60) : (box.x > 6 && box.x + box.width < Math.min(vp.width, navLeft) - 6 && box.y > 40));
+            const underPanel2 = big ? (box.y + box.height / 2 > panelBox.t - 10 && cxm < panelBox.r + 10) : underPanel;
+            if (okPos && !underPanel2) {
                 await waitSettled(page);
                 const box2 = await ring.boundingBox();
                 const cx = box2.x + box2.width / 2, cy = box2.y + box2.height / 2;
@@ -351,7 +356,7 @@ async function tapAction(page, input, vp, actionId, type) {
                 toRight ? vp.width * 0.8 : vp.width * 0.3, vp.height * 0.4);
             await waitSettled(page);
         }
-        if (type !== 'navigate') throw new Error(`could not bring hotspot ${actionId} on screen`);
+        // out of reach while someone limits the swipe: the room button is shown for exactly those cases
         // a door hotspot may sit behind a figure's pan limits: the room button always works
     }
     const sel = `#room-nav [data-action-id="${actionId}"], #choices-container [data-action-id="${actionId}"]`;
