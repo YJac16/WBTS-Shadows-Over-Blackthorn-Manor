@@ -230,6 +230,9 @@ body.ls:not(.ending-active) #room-stage .location {
 body.ls:not(.ending-active) .room-stage-frame {
     position: absolute;
     inset: 0;
+    pointer-events: auto; /* the portrait phone rule (max-width 768px) sets none: landscape must take pans and taps */
+    touch-action: none;
+    z-index: auto;
     width: auto;
     height: auto;
     min-height: 0;
@@ -707,7 +710,8 @@ body.ls.accusation-active:not(.ending-active) #scene-scroll {
     inset: 0;
     z-index: 15;
     overflow-y: auto;
-    padding: 0.75rem var(--ls-inset-r) calc(var(--ls-hud-h) + 6px) var(--ls-inset-l);
+    padding: 0.75rem var(--ls-inset-r) calc(var(--ls-hud-h) + env(safe-area-inset-bottom, 0px) + 22px) var(--ls-inset-l);
+    scroll-padding-bottom: calc(var(--ls-hud-h) + 22px);
     background: rgba(5, 5, 7, 0.94);
 }
 
@@ -747,12 +751,34 @@ body.ls #modal-overlay {
     background: rgba(0, 0, 0, 0.55);
 }
 
+/* the portrait phone rules (max-width 768px) pin the card BELOW the room band, off a short landscape screen: reset them */
+body.ls #modal-overlay.result-open {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: auto;
+    --ls-card-max: calc(var(--vvh, 100dvh) - var(--ls-bar-h) - 14px);
+}
+body.ls #modal-overlay.result-open.hidden { display: none; }
+body.ls #modal-overlay.result-open #modal-header,
+body.ls #modal-overlay.result-open #modal-fade { display: none; }
+
 body.ls #modal-overlay.result-open #modal-content {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    margin: 0;
+    box-sizing: border-box;
+    min-height: 0;
+    max-height: var(--ls-card-max);
     display: flex;
     flex-direction: column;
     width: min(780px, 100%);
     max-width: 780px;
-    max-height: calc(100dvh - var(--ls-bar-h) - 16px);
     padding: 0;
     overflow: hidden;
     background: #0a0908;
@@ -760,6 +786,8 @@ body.ls #modal-overlay.result-open #modal-content {
 }
 
 body.ls #modal-overlay.result-open #modal-view {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     display: block;
     flex: 1 1 auto;
     min-height: 0;
@@ -769,6 +797,11 @@ body.ls #modal-overlay.result-open #modal-view {
 }
 
 body.ls #modal-overlay.result-open #modal-text {
+    /* #modal-view is the one scroller in landscape (the portrait rules make #modal-text scroll, which never overflows here) */
+    flex: none;
+    overflow: visible;
+    padding: 0;
+    touch-action: pan-y;
     margin-bottom: 0;
     font-size: 0.95rem;
 }
@@ -954,8 +987,11 @@ body.ls #title-screen .title-screen-inner {
 
 /* Accusation: keep the scrolled content clear of the bottom bar (bar height + breathing room), and clip at the bar */
 body.ls.accusation-active:not(.ending-active) #scene-scroll {
-    bottom: var(--ls-hud-h);
-    inset: 0 0 var(--ls-hud-h) 0;
+    /* fixed to the viewport: the game container can be taller than a short screen, which pushed the scroller's end under the bar */
+    position: fixed;
+    inset: var(--ls-bar-h) 0 var(--ls-hud-h) 0;
+    height: auto; /* the 768px portrait rules give #scene-scroll height:100%, which wins over top+bottom */
+    max-height: none;
     padding-bottom: 20px;
 }
 

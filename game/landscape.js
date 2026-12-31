@@ -292,7 +292,15 @@ function flipLabels() {
             const limitRight = nr && nr.width && pr.bottom > nr.top && pr.top < nr.bottom ? Math.min(vw, nr.left) : vw;
             if (pr.left < 4) dx = 4 - pr.left;
             else if (pr.right > limitRight - 4) dx = limitRight - 4 - pr.right;
-            if (dx) plate.style.translate = `${Math.round(dx)}px 0`;
+            // short screens: the Map / Journal / Menu buttons sit under the feet and would hide the name, so lift the plate above them
+            let dy = 0;
+            const cur = plate.getBoundingClientRect();
+            document.querySelectorAll('.bottom-right button, .bottom-right a').forEach((btn) => {
+                const br2 = btn.getBoundingClientRect();
+                if (!br2.width || br2.right < cur.left + dx || br2.left > cur.right + dx || br2.bottom < cur.top || br2.top > cur.bottom) return;
+                dy = Math.min(dy, br2.top - 4 - cur.bottom);
+            });
+            if (dx || dy) plate.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
             figureRects.push(plate.getBoundingClientRect());
         }
         figureRects.push(fig.getBoundingClientRect());
