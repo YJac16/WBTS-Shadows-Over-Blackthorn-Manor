@@ -45,6 +45,34 @@ const LEGACY_HOTSPOTS = {
 
 /** Painted-panorama layouts, from the art team's hotspot JSON (boxes on 3072x1024, converted to percent). */
 const PANORAMA_HOTSPOTS = {
+    medicalRoom: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_corridor', x: 21.57, y: 44.43, w: 5.70, h: 61.52, label: "Return to Corridor", side: 'right' },
+            { actionId: 'examine_medical_supplies', x: 58.51, y: 49.07, w: 10.90, h: 46.39, label: "Examine medical supplies", side: 'right' },
+            { actionId: 'examine_medical_bag', x: 81.30, y: 65.43, w: 6.02, h: 12.70, label: "Examine the medical bag", side: 'left' }
+        ],
+        talkSlots: []
+    },
+    corridor: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_hall', x: 16.28, y: 53.42, w: 32.55, h: 93.16, label: "Return to Grand Hall", side: 'right' },
+            { actionId: 'go_eleanor_room', x: 36.95, y: 43.21, w: 7.16, h: 50.29, label: "Go to Eleanor's Room", side: 'right' },
+            { actionId: 'go_marcus_room', x: 58.51, y: 43.21, w: 5.70, h: 48.34, label: "Go to Victor's Room", side: 'right' },
+            { actionId: 'go_medical_room', x: 73.57, y: 43.21, w: 8.14, h: 64.94, label: "Go to Medical Room", side: 'right' }
+        ],
+        talkSlots: []
+    },
+    eleanorRoom: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_corridor', x: 25.23, y: 43.95, w: 8.79, h: 62.50, label: "Return to Corridor", side: 'right' },
+            { actionId: 'examine_vanity', x: 62.66, y: 57.62, w: 15.30, h: 56.64, label: "Examine the vanity", side: 'left' },
+            { actionId: 'examine_letter', x: 49.74, y: 48.83, w: 9.77, h: 23.44, label: "Read the letter", side: 'right' }
+        ],
+        talkSlots: []
+    },
     servants: {
         anchorY: 0.9,
         objects: [
@@ -136,12 +164,12 @@ export const ROOM_FIGURES = {
     grandHall:   { x: 47, y: 85, h: 50, anchorY: 0.95 },
     study:       { x: 56, y: 85, h: 50, anchorY: 0.95 },
     kitchen:     { x: 50, y: 85, h: 50, anchorY: 0.95 },
-    corridor:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    corridor:    { x: 50, y: 85, h: 50, anchorY: 0.95 },
     servants:    { x: 50, y: 85, h: 50, anchorY: 0.95 },
-    medicalRoom: { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    medicalRoom: { x: 48, y: 85, h: 50, anchorY: 0.95 },
     garden:      { x: 50, y: 85, h: 50, anchorY: 0.95 },
     gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },
-    eleanorRoom: { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    eleanorRoom: { x: 50, y: 85, h: 50, anchorY: 0.95 },
     marcusRoom:  { x: 60, y: 90, h: 26, anchorY: 0.88 }
 };
 const FIGURE_SPACING = 12; // percent of image width between people sharing a room

@@ -311,12 +311,12 @@ export const ROOM_ART = {
     study: { webp: '/rooms/study.webp', jpg: '/rooms/study.jpg' },
     kitchen: { webp: '/rooms/kitchen.webp', jpg: '/rooms/kitchen.jpg' },
     servants: { webp: '/rooms/servants.webp', jpg: '/rooms/servants.jpg' },
-    corridor: null,
-    eleanorRoom: null,
+    corridor: { webp: '/rooms/corridor.webp', jpg: '/rooms/corridor.jpg' },
+    eleanorRoom: { webp: '/rooms/eleanorRoom.webp', jpg: '/rooms/eleanorRoom.jpg' },
     marcusRoom: null,
     garden: { webp: '/rooms/garden.webp', jpg: '/rooms/garden.jpg' },
     gardenShed: { webp: '/rooms/gardenShed.webp', jpg: '/rooms/gardenShed.jpg' },
-    medicalRoom: null
+    medicalRoom: { webp: '/rooms/medicalRoom.webp', jpg: '/rooms/medicalRoom.jpg' }
 };
 
 /**

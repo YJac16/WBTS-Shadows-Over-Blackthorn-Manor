@@ -1,0 +1,85 @@
+{
+  "room": "corridor",
+  "image": "rooms/corridor.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "game/scenes.js corridor block",
+  "hotspots": [
+    {
+      "id": "go_hall",
+      "label": "Return to Grand Hall",
+      "type": "exit",
+      "painted": "wooden staircase down on the left, with banister and newel post",
+      "box": [
+        0,
+        70,
+        1000,
+        1024
+      ],
+      "tap": [
+        430,
+        620
+      ]
+    },
+    {
+      "id": "go_eleanor_room",
+      "label": "Go to Eleanor's Room",
+      "type": "exit",
+      "painted": "first closed wooden door on the left wall, just past the staircase",
+      "box": [
+        1025,
+        185,
+        1245,
+        700
+      ],
+      "tap": [
+        1155,
+        430
+      ]
+    },
+    {
+      "id": "go_marcus_room",
+      "label": "Go to Victor's Room",
+      "type": "exit",
+      "painted": "closed wooden door on the right wall, left of the nearer portrait",
+      "box": [
+        1710,
+        195,
+        1885,
+        690
+      ],
+      "tap": [
+        1798,
+        450
+      ]
+    },
+    {
+      "id": "go_medical_room",
+      "label": "Go to Medical Room",
+      "type": "exit",
+      "painted": "closed wooden door farther down the right wall, with a small name plate",
+      "box": [
+        2135,
+        110,
+        2385,
+        775
+      ],
+      "tap": [
+        2260,
+        450
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "runner and floorboards down the centre of the corridor"
+  },
+  "notes": "No people. Keep x 2780-3072 free for the landscape room buttons."
+}
