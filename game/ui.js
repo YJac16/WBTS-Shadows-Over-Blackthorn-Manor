@@ -11,7 +11,7 @@ import { getCluesSupporting, getCluesContradicting } from './clues.js';
 import { getConfrontableClues, getSuspectBoard } from './deduction.js';
 import { buildMapModel } from './map.js';
 import { QUICK_TRAVEL_COST } from './logic.js';
-import { getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
+import { getRoomBackgrounds, getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
 
 // UI State
 let currentPanel = null;
@@ -42,6 +42,17 @@ function getEleanorPortraitPath() {
  */
 export function initUI() {
     document.addEventListener('open-map', () => showMobilePanel('map'));
+    // rotating between portrait and landscape swaps between the 4:3 picture and the panorama
+    document.addEventListener('layout-mode-change', () => {
+        const stageImage = document.getElementById('room-stage-image');
+        if (!stageImage || !gameState.activeScenario) return;
+        const list = getRoomBackgrounds(gameState.currentLocation || 'grandHall', document.body.classList.contains('ls'));
+        if (list[0] && !stageImage.src.endsWith(list[0].split('/').slice(-1)[0])) {
+            let next = 1;
+            stageImage.onerror = () => { if (next < list.length) stageImage.src = list[next++]; };
+            stageImage.src = list[0];
+        }
+    });
     // Desktop settings and panel triggers (including bottom menu items)
     document.querySelectorAll('[data-panel]').forEach(button => {
         button.addEventListener('click', (e) => {
@@ -189,7 +200,8 @@ export function renderScene(sceneData) {
     const description = sceneData?.description
         || 'You stand in the grand hall of Blackthorn Manor. The storm rages outside, and you know there is no escape until morning. Charles Blackthorn lies dead in his study. Someone in this house is the killer.';
     const roomId = gameState.currentLocation || 'grandHall';
-    const roomImage = getImagePath(`room_${roomId}`);
+    const backgrounds = getRoomBackgrounds(roomId, document.body.classList.contains('ls'));
+    const roomImage = backgrounds[0] || null;
 
     if (narrative) {
         narrative.classList.remove('staging', 'ending-scene');
@@ -203,6 +215,11 @@ export function renderScene(sceneData) {
         if (roomImage) {
             roomStage.classList.remove('is-hidden');
             roomStage.setAttribute('aria-hidden', 'false');
+            // try each candidate in turn (webp, jpg, then the older registry picture)
+            let next = 1;
+            stageImage.onerror = () => {
+                if (next < backgrounds.length) stageImage.src = backgrounds[next++];
+            };
             stageImage.src = roomImage;
             stageImage.alt = locationName;
             stageName.textContent = locationName;
@@ -1212,6 +1229,14 @@ function bindEndingMoreCue(narrative) {
         narrative.classList.toggle('has-more-below', more);
     };
     narrative.onscroll = update;
+    // the layout can settle after a resize or rotation: re-measure whenever the box or its text changes size
+    if (typeof ResizeObserver !== 'undefined') {
+        if (narrative._endingCueObserver) narrative._endingCueObserver.disconnect();
+        narrative._endingCueObserver = new ResizeObserver(update);
+        narrative._endingCueObserver.observe(narrative);
+        const body = narrative.querySelector('.ending-text');
+        if (body) narrative._endingCueObserver.observe(body);
+    }
     narrative.querySelectorAll('img').forEach((img) => img.addEventListener('load', update));
     if (!endingCueResizeBound) {
         endingCueResizeBound = true;

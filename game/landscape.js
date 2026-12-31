@@ -45,6 +45,7 @@ function applyMode() {
     document.body.classList.toggle('ls', on);
     if (pan) pan.setEnabled(on);
     if (on !== was) {
+        document.dispatchEvent(new CustomEvent('layout-mode-change'));
         restoreNavButtons(!on);
         // Coming back to landscape: put the room buttons back in the right-edge column now,
         // instead of waiting for the next action to re-render.

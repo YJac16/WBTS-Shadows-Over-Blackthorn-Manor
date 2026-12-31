@@ -152,5 +152,23 @@ fresh('wife_poison');
   ok(migrateLegacyEvidence({ eleanor: { motives: [], opportunities: [] } }, 'eleanor').length === 0, 'old saves without evidence get no credit');
 }
 
+// Final endings read as final, with bold labels and clean punctuation
+for (const sid of IDS) {
+  fresh(sid);
+  const s = gameState.activeScenario;
+  gameState.accusation = { suspect: s.culprit, weapon: s.validWeapons[0] };
+  const t = scenes.getEnding('true').text;
+  ok(!/\.—|\.\s*—/.test(t) && /\*\*TRUE ENDING/.test(t) && !/\.\./.test(t), sid + ': true ending punctuation is clean');
+  gameState.accusation = { suspect: Object.keys(scenes.suspects).find(x => x !== s.culprit), weapon: s.validWeapons[0] };
+  gameState.autopsyUnlocked = true;
+  for (const k of ['false', 'false_weapon_type']) {
+    const e = scenes.getEnding(k).text;
+    ok(!/reconsider|investigation continues/i.test(e), sid + ': ' + k + ' ending reads as final');
+    ok(/\*\*[A-Z]/.test(e), sid + ': ' + k + ' ending has a bold label');
+  }
+  gameState.autopsyUnlocked = false;
+  ok(/\*\*[A-Z]/.test(scenes.getEnding('false').text), sid + ': no-autopsy ending has a bold label');
+}
+
 restore();
 console.log('deduction checks passed:', checks);

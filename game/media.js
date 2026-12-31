@@ -301,6 +301,41 @@ export function stopAllAudio() {
     stopMysteryMusic(false);
 }
 
+/**
+ * Landscape room backgrounds. One slot per room: drop the art in public/rooms/ and list it here
+ * (see public/rooms/README.md). A room without an entry keeps its registry image (room_<id> above).
+ * gardenShed has its own slot; until its art exists it reuses the Garden picture.
+ */
+export const ROOM_ART = {
+    grandHall: { webp: '/rooms/grandHall.webp', jpg: '/rooms/grandHall.jpg' },
+    study: null,
+    kitchen: null,
+    servants: null,
+    corridor: null,
+    eleanorRoom: null,
+    marcusRoom: null,
+    garden: null,
+    gardenShed: null,
+    medicalRoom: null
+};
+
+/**
+ * Background candidates for a room, best first. Landscape prefers the room-art slot
+ * (webp, then jpg); everything falls back to the registry image.
+ * @returns {string[]}
+ */
+export function getRoomBackgrounds(roomId, landscape = false) {
+    const out = [];
+    const art = ROOM_ART[roomId];
+    if (landscape && art) {
+        if (art.webp) out.push(assetUrl(art.webp));
+        if (art.jpg) out.push(assetUrl(art.jpg));
+    }
+    const fallback = getImagePath(`room_${roomId}`);
+    if (fallback) out.push(fallback);
+    return out;
+}
+
 export function getImagePath(imageId) {
     const raw = IMAGE_REGISTRY[imageId];
     return raw ? assetUrl(raw) : null;

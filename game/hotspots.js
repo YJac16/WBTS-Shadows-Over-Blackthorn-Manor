@@ -38,12 +38,14 @@ function spotsFor(actionIds) {
 const ROOM_FRAME_Y = 0.96;
 
 export const ROOM_HOTSPOTS = {
+    // Positions on the approved 3072x1024 Grand Hall panorama (percent of the image).
+    // The portrait box is x 358-723, y 198-684 px: centre 17.59% across, 43.07% down.
     grandHall: {
-        anchorY: 0.72,
+        anchorY: 1,
         objects: [
-            { actionId: 'examine_portrait', x: 44, y: 62 },
-            { actionId: 'examine_clock', x: 50, y: 74 },
-            { actionId: 'examine_coat_stand', x: 74, y: 66 }
+            { actionId: 'examine_portrait', x: 17.59, y: 43.07 },
+            { actionId: 'examine_candelabra', x: 39.2, y: 55, side: 'left' },
+            { actionId: 'examine_staircase', x: 46, y: 62, side: 'left' }
         ],
         talkSlots: []
     },
@@ -66,7 +68,8 @@ export const ROOM_HOTSPOTS = {
  * are spaced out sideways from the first slot.
  */
 export const ROOM_FIGURES = {
-    grandHall:   { x: 60, y: 76, h: 22, anchorY: 0.70 },
+    // standing on the floor of the Grand Hall panorama (floor runs from about y 82% to the bottom edge)
+    grandHall:   { x: 55, y: 85, h: 38, anchorY: 0.95 },
     study:       { x: 60, y: 90, h: 24, anchorY: 0.88 },
     kitchen:     { x: 60, y: 90, h: 22, anchorY: 0.90 },
     corridor:    { x: 60, y: 90, h: 22, anchorY: 0.85 },
@@ -148,7 +151,7 @@ export function resolveHotspots(roomId, actions) {
 
     (cfg.objects || []).forEach((spot) => {
         const action = actions.find((a) => a.id === spot.actionId && a.type === 'examine');
-        if (action) out.push({ action, x: spot.x, y: spot.y, kind: 'examine' });
+        if (action) out.push({ action, x: spot.x, y: spot.y, kind: 'examine', side: spot.side || (spot.x > 62 ? 'left' : 'right') });
     });
 
     // One figure per person who is actually here (an existing "Talk to ..." action), and the
@@ -251,7 +254,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     layer.innerHTML = '';
     const covered = new Set();
 
-    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure }) => {
+    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure, side }) => {
         const figureEl = figure ? buildFigure(figure) : null;
         if (figureEl) layer.appendChild(figureEl);
         const button = document.createElement('button');
@@ -272,7 +275,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
 
         const label = document.createElement('span');
         label.className = 'hotspot__label';
-        if (kind === 'examine' && x > 62) button.classList.add('hotspot--label-left'); // keep labels off the room buttons
+        if (kind === 'examine' && side === 'left') button.classList.add('hotspot--label-left'); // keep labels off the room buttons and each other
         label.textContent = action.text;
         button.appendChild(label);
 

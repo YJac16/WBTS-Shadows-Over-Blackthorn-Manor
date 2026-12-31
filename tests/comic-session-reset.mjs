@@ -101,7 +101,8 @@ async function clickChoice(page, text) {
   }, text);
   const el = handle.asElement();
   if (!el) throw new Error(`No visible choice containing "${text}"`);
-  await el.click();
+  // hotspots can sit off-screen until the scene is panned; a DOM click runs the same handler
+  await el.evaluate((node) => node.click());
 }
 
 async function closeModal(page) {
@@ -147,19 +148,17 @@ async function runViewport(browserType, contextOptions, label) {
 
   const wrongWeapon = Object.keys(save.weaponLocations).find((id) => id !== 'scalpel');
   const objectId = save.weaponLocations[wrongWeapon];
-  const roomOf = {
-    portrait: 'grandHall', body: 'study', desk: 'study', bookshelf: 'study', fireplace: 'study',
-    kettle: 'kitchen', cabinet: 'kitchen', chest: 'servants', window: 'servants', vanity: 'eleanorRoom',
-    letter: 'eleanorRoom', papers: 'marcusRoom', briefcase: 'marcusRoom', tools: 'gardenShed',
-    medical_bag: 'medicalRoom', medical_supplies: 'medicalRoom'
-  };
-  const labels = {
-    portrait: 'Examine the family portrait', desk: 'Search the desk', bookshelf: 'Examine the bookshelf',
-    fireplace: 'Examine the fireplace', kettle: 'Examine the kettle', cabinet: 'Search the cabinets',
-    chest: 'Examine the chest of drawers', window: 'Look out the window', vanity: 'Examine the vanity',
-    letter: 'Read the letter', papers: 'Examine the business papers', briefcase: 'Search the briefcase',
-    tools: 'Examine the gardening tools', medical_bag: 'Examine the medical bag', medical_supplies: 'Examine medical supplies'
-  };
+  // every examinable object, straight from the game's own room data (new objects included)
+  const { rooms: gameRooms } = await import('../game/scenes.js');
+  const roomOf = {};
+  const labels = {};
+  for (const [rid, room] of Object.entries(gameRooms)) {
+    for (const a of room.actions || []) {
+      if (!a.object) continue;
+      roomOf[a.object] = rid;
+      if (a.object !== 'body') labels[a.object] = a.text;
+    }
+  }
   const pathTo = {
     grandHall: [], study: ['Go to the Study'], kitchen: ['Go to the Kitchen'],
     servants: ['Go to the Kitchen', "Go to Servants' Quarters"], corridor: ['Go to the Upstairs Corridor'],

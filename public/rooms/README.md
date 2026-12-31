@@ -1,6 +1,19 @@
 # Room backgrounds
 
-Landscape room art lives here. Game code does not load these files yet.
+Landscape room art lives here. Each room has ONE slot, listed in `ROOM_ART` in `game/media.js`:
+
+```js
+grandHall: { webp: '/rooms/grandHall.webp', jpg: '/rooms/grandHall.jpg' },
+study: null,        // no landscape art yet: the older room picture is used
+gardenShed: null,   // own slot; reuses the Garden picture until its art exists
+```
+
+To swap or add a room's background, drop `public/rooms/<roomId>.webp` (and a `.jpg` fallback) here and
+replace that room's `null` with the two paths. Landscape tries the webp, then the jpg, then the older
+picture. The portrait / legacy layout and the title screen keep using the older pictures.
+Room ids: grandHall, study, kitchen, servants, corridor, eleanorRoom, marcusRoom, garden, gardenShed, medicalRoom.
+Hotspot and figure positions are percentages of the image, set per room in `game/hotspots.js`
+(`ROOM_HOTSPOTS`, `ROOM_FIGURES`); re-place them when new art lands.
 
 ## Grand Hall
 
@@ -9,23 +22,13 @@ Approved swipe-to-look panorama, 3072×1024, no people and no UI.
 - `grandHall.jpg` — source JPEG
 - `grandHall.webp` — high-quality WebP copy of the same image
 
-The current Grand Hall room view still loads `public/Grand Hall (Opening Scene).jpg` through `room_grandHall` in `game/media.js`. That older file is also the title-screen backdrop, so it was left in place. Point the landscape room view at `rooms/grandHall.jpg` or `rooms/grandHall.webp` when wiring the new art.
+The older `public/Grand Hall (Opening Scene).jpg` (still `room_grandHall` in `game/media.js`) is kept for
+the title screen, the gym and the portrait layout.
 
 The family portrait examination image is a separate file, `public/family portrait.jpg`. Do not replace that.
 
 ### Family portrait hotspot
 
-Pixel box on the 3072×1024 image, origin top-left, inclusive edges as given:
-
-- x: 358–723
-- y: 198–684
-
-Same box as percentages of image width and height, for hotspot placement on the pan world:
-
-- x: 11.65%
-- y: 19.34%
-- width: 11.88%
-- height: 47.46%
-- center: 17.59% across, 43.07% down
-
-This box is the existing examine action `examine_portrait` ("Examine the family portrait").
+Pixel box on the 3072×1024 image, origin top-left: x 358–723, y 198–684, i.e. centre 17.59% across,
+43.07% down. This is the `examine_portrait` action ("Examine the family portrait"). Figures in the Hall
+stand on the floor, which starts at about y 82% (feet at y 85%).

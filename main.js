@@ -26,6 +26,7 @@ import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './g
 import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
 import { playComic, isComicOpen, showComicCover, hideComicCover } from './game/comics.js';
 import { initLandscape, syncLandscapeChoices, clearLandscapeScene } from './game/landscape.js';
+import { initAccusationCue } from './game/scrollcue.js';
 
 let uiEpoch = 0;
 let comicSequenceActive = false;
@@ -372,6 +373,7 @@ function startGame() {
         maybeRenderHandoffBanner();
         initUI();
         initLandscape();
+        initAccusationCue();
         wireTitleScreen();
         showTitleScreen();
     } catch (error) {

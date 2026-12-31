@@ -28,8 +28,8 @@ export const rooms = {
             { id: 'go_corridor', text: 'Go to the Upstairs Corridor', location: 'corridor', timeCost: 1 },
             { id: 'go_garden', text: 'Go to the Garden', location: 'garden', timeCost: 1 },
             { id: 'examine_portrait', text: 'Examine the family portrait', object: 'portrait', timeCost: 1 },
-            { id: 'examine_clock', text: 'Study the grandfather clock', object: 'grandfather_clock', timeCost: 1 },
-            { id: 'examine_coat_stand', text: 'Check the coat stand', object: 'coat_stand', timeCost: 1 }
+            { id: 'examine_staircase', text: 'Study the grand staircase', object: 'grand_staircase', timeCost: 1 },
+            { id: 'examine_candelabra', text: 'Look at the candelabra', object: 'hall_candelabra', timeCost: 1 }
         ]
     },
     
@@ -176,17 +176,17 @@ export const objects = {
         }
     },
     
-    grandfather_clock: {
-        id: 'grandfather_clock',
-        name: 'Grandfather Clock',
-        description: 'The long-case clock ticks on, unhurried. Its glass door is smeared where a hand has wiped away the damp. Whoever came through the hall tonight stood here a while.',
+    grand_staircase: {
+        id: 'grand_staircase',
+        name: 'Grand Staircase',
+        description: 'The great staircase climbs into shadow beneath the storm-lit windows. Damp footprints are drying on the lowest steps: someone came down in a hurry, or went up quietly.',
         clueId: null
     },
 
-    coat_stand: {
-        id: 'coat_stand',
-        name: 'Coat Stand',
-        description: 'Wet coats and umbrellas drip onto the marble. Some hang neatly; one has been thrown over a peg in a hurry.',
+    hall_candelabra: {
+        id: 'hall_candelabra',
+        name: 'Candelabra',
+        description: 'Candles burn on the newel post, each at a different height. One has been pinched out by a hand, not by a draught, and the wax is still soft.',
         clueId: null
     },
 
@@ -602,6 +602,15 @@ export function getWeapons() {
 /**
  * Dynamic endings based on active scenario
  */
+/**
+ * The true ending's motive line. Scenario motives are written as a sentence that already ends in
+ * a full stop ("...before his death."), so strip it and add one clean sentence of our own.
+ */
+function trueMotiveLine(motive) {
+    const m = String(motive || '').trim().replace(/[.\s—-]+$/, '');
+    return m ? `${m}. And so you had to silence him.` : 'You had to silence him.';
+}
+
 export function getEnding(endingType) {
     const scenario = gameState.activeScenario || gameState.solution;
     
@@ -636,7 +645,7 @@ export function getEnding(endingType) {
             title: 'The Truth Revealed',
             text: `You stand before the gathered suspects, your evidence laid out. The storm still rages outside, but inside, there is only silence.
 
-"You killed him, ${killerName}," you say, your voice steady. "You used the ${weaponName}. ${motive}—you had to silence him."
+"You killed him, ${killerName}," you say, your voice steady. "You used the ${weaponName}. ${trueMotiveLine(motive)}"
 
 ${killerName}'s composure finally breaks. The truth hangs in the air like smoke. Justice will be served, but the manor will never be the same.
 
@@ -670,7 +679,7 @@ ${accusedSuspectName === killerName
     ? `You were on the right track about the killer, but the weapon evidence doesn't align. The autopsy is clear: this weapon could not have caused the death.`
     : `Your accusation is wrong on multiple levels. The evidence doesn't support your theory.`}
 
-The investigation continues, but your credibility has been damaged. Time is running out.
+Your credibility is shattered. The accusation is struck from the record, the real killer walks free, and the storm swallows the truth.
 
 **FAILED: Evidence Inconsistency**`
         },
@@ -681,16 +690,16 @@ The investigation continues, but your credibility has been damaged. Time is runn
 
 The evidence doesn't align. Your accusation falls apart under scrutiny, and the real killer watches from the shadows, knowing they've escaped justice.
 
-${gameState.timeRemaining > 0 
-    ? `You still have time to reconsider, but suspicion is mounting.`
-    : `Time has run out. The truth remains buried.`}
+No one believes you after this. By dawn the real killer is gone, and the truth is buried with Charles Blackthorn.
 
 The storm continues, and Blackthorn Manor keeps its secrets.
 
 **FALSE ENDING: Justice Denied**`
         } : {
             title: 'The Charge Cannot Stand',
-            text: `You point your finger, but you never learned how Charles died. Without a cause of death, the charge cannot stand.`
+            text: `You point your finger, but you never learned how Charles died. Without a cause of death, the charge cannot stand, and the killer walks free.
+
+**FAILED: No Cause of Death**`
         },
         
         timeout: {

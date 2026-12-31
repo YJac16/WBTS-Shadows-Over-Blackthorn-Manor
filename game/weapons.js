@@ -89,7 +89,7 @@ export const WEAPON_PLACEMENT_EXCLUSIONS = Object.freeze([
 export const WEAPON_PLAUSIBLE_SLOTS = Object.freeze({
     poison_vial: ['medical_supplies', 'instrument_tray', 'vanity', 'pantry', 'cabinet', 'potting_shelf'],
     letter_opener: ['desk', 'bookshelf', 'briefcase', 'papers', 'side_table', 'travel_trunk'],
-    fireplace_poker: ['fireplace', 'tools', 'workbench', 'coat_stand'],
+    fireplace_poker: ['fireplace', 'tools', 'workbench'],
     scalpel: ['medical_bag', 'medical_supplies', 'instrument_tray'],
     kitchen_knife: ['cabinet', 'pantry', 'chest', 'workbench']
 });

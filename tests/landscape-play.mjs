@@ -513,6 +513,12 @@ async function playthrough(page, input, vp) {
     const dismiss = page.locator('#rotate-dismiss');
     if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
     await page.waitForTimeout(300);
+    // the cue fades in over 0.2s after the resize is noticed: give it a moment
+    await page.waitForFunction(() => {
+        const n = document.querySelector('#scene-narrative.ending-scene');
+        if (n.scrollHeight - n.clientHeight <= 4) return true;
+        return getComputedStyle(n.querySelector('.ending-more-cue')).opacity === '1';
+    }, null, { timeout: 2500 }).catch(() => {});
     const cue = await page.evaluate(() => {
         const n = document.querySelector('#scene-narrative.ending-scene');
         const c = n.querySelector('.ending-more-cue');
@@ -522,10 +528,10 @@ async function playthrough(page, input, vp) {
         n.dispatchEvent(new Event('scroll'));
         const strong = n.querySelector('.ending-text strong').getBoundingClientRect();
         const box = n.getBoundingClientRect();
-        return { overflow, shown, lastLineVisible: strong.bottom <= box.bottom + 1 && strong.top >= box.top - 1,
+        return { sh: n.scrollHeight, ch: n.clientHeight, cls: n.className, overflow, shown, lastLineVisible: strong.bottom <= box.bottom + 1 && strong.top >= box.top - 1,
             shownAtEnd: getComputedStyle(c).opacity };
     });
-    if (cue.overflow) assert.ok(cue.shown, 'scroll cue shown while text is below the fold');
+    if (cue.overflow) assert.ok(cue.shown, 'scroll cue shown while text is below the fold ' + JSON.stringify(cue));
     assert.ok(cue.lastLineVisible, 'last ending line can be scrolled into view');
     await page.setViewportSize({ width: vp.width, height: vp.height });
 
