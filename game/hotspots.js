@@ -42,6 +42,7 @@ export const ROOM_HOTSPOTS = {
     // The portrait box is x 358-723, y 198-684 px: centre 17.59% across, 43.07% down.
     grandHall: {
         anchorY: 0.9,
+        keepVisible: { x: 17.59, halfW: 5.94 }, // the portrait never leaves the left edge
         startBias: 0.9, // open the view toward the left so the whole portrait is in frame
         objects: [
             // the ring covers the painted frame: 11.88% x 47.46% of the image around its centre

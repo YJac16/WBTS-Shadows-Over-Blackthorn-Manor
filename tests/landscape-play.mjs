@@ -215,6 +215,11 @@ async function testHotspotTap(page, input, vp) {
     assert.ok(after.examinedObjects.includes('portrait'), 'tapping the portrait hotspot examines the portrait');
     assert.equal(after.timeRemaining, before.timeRemaining - 1, 'same time cost as the button');
     await closeResultPanel(page, input);
+    // swiping far left must never push the portrait off the left edge
+    for (let i = 0; i < 6; i += 1) { await input.drag(vp.width * 0.9, vp.height * 0.4, vp.width * 0.1, vp.height * 0.4); await waitSettled(page); }
+    const edge = await page.evaluate(() => { const b = document.querySelector('.hotspot[data-action-id="examine_portrait"] .hotspot__ring').getBoundingClientRect(); return { left: b.left, right: b.right }; });
+    assert.ok(edge.right > 40 && edge.left > -10, `the portrait stays reachable after swiping (${JSON.stringify(edge)})`);
+    await input.drag(vp.width * 0.1, vp.height * 0.4, vp.width * 0.9, vp.height * 0.4); await waitSettled(page);
     log('  hotspot tap ok (same action + cost as the choice button)');
 }
 

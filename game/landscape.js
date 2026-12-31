@@ -25,6 +25,8 @@ let imageEl = null;
 let lastRoomId = null;
 let mq = null;
 let figuresNow = [];
+let roomNow = null;
+const currentRoomIdForPan = () => roomNow;
 let lastSync = null; // [roomId, actions, onAction] of the last syncLandscapeChoices call
 
 export function isLandscapeLayout() {
@@ -114,7 +116,10 @@ export function initLandscape() {
     // People in the room never go behind the story panel or the room buttons: the swipe range
     // is cut down so each figure (and its name plate) stays inside the clear part of the screen.
     pan.setLimits(({ vw, worldW, worldH }) => {
-        if (!isLandscapeLayout() || figuresNow.length === 0) return null;
+        if (!isLandscapeLayout()) return null;
+        const cfgNow = roomConfig(currentRoomIdForPan());
+        const keep = (cfgNow && cfgNow.keepVisible) || null; // { x, halfW } in percent of the image
+        if (figuresNow.length === 0 && !keep) return null;
         const panel = document.getElementById('scene-scroll');
         const nav = document.getElementById('room-nav');
         const pr = panel && panel.offsetParent !== null ? panel.getBoundingClientRect() : null;
@@ -132,6 +137,12 @@ export function initLandscape() {
             min = Math.max(min, left + half - X);
             max = Math.min(max, right - half - BUBBLE_ROOM_PX - X); // the talk bubble sits beside the head
         });
+        if (keep) {
+            // an important object (the Grand Hall portrait) must stay reachable at the left edge
+            const keepMin = ((keep.halfW / 100) * worldW) + 8 - (keep.x / 100) * worldW;
+            if (min < keepMin) min = keepMin;
+            if (max < min) max = min;
+        }
         return { min, max };
     });
 
@@ -176,6 +187,7 @@ export function initLandscape() {
  */
 export function syncLandscapeChoices(roomId, actions, onAction) {
     lastSync = [roomId, actions, onAction];
+    roomNow = roomId;
     const covered = renderHotspots(layerEl, roomId, actions, onAction);
     let needReset = false;
 
