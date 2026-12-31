@@ -7,7 +7,8 @@ export default defineConfig({
     assetsDir: 'assets',
     rollupOptions: {
       input: {
-        main: './index.html'
+        main: './index.html',
+        gym: './gym.html'
       }
     }
   },

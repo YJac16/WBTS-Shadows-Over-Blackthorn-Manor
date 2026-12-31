@@ -15,6 +15,7 @@ import { getClueById } from './clues.js';
 import { getBestDialogue, updateProfileFromDialogue } from './dialogue.js';
 import { isWeaponInObject, getWeapon, migrateWeaponPlacements, isWeaponSlotAllowed, ALL_WEAPONS } from './weapons.js';
 import { isWeaponValidForScenario } from './validation.js';
+import { getObjectEvidence, getTalkEvidence, confront, failedConfronts, confrontHint } from './deduction.js';
 
 /**
  * Navigate to a new location
@@ -33,6 +34,32 @@ export function navigateToLocation(locationId) {
     gameState.currentLocation = locationId;
     gameState.visitedRooms.add(locationId);
     
+    return true;
+}
+
+/** Quick travel from the manor map: any room you have already visited, for a flat cost. */
+export const QUICK_TRAVEL_COST = 1;
+
+/**
+ * Rooms the map lets you jump to right now (visited, and not the room you are in).
+ * @returns {string[]}
+ */
+export function getQuickTravelTargets() {
+    if (gameState.gameOver) return [];
+    return Array.from(gameState.visitedRooms).filter((id) => rooms[id] && id !== gameState.currentLocation);
+}
+
+/**
+ * Move to any visited room for a flat QUICK_TRAVEL_COST, however far away it is.
+ * Unvisited rooms must still be reached on foot.
+ * @param {string} locationId
+ * @returns {boolean} true when the move happened
+ */
+export function quickTravel(locationId) {
+    if (!rooms[locationId] || gameState.gameOver) return false;
+    if (!gameState.visitedRooms.has(locationId) || locationId === gameState.currentLocation) return false;
+    if (!consumeTime(QUICK_TRAVEL_COST, 'navigate')) return false;
+    gameState.currentLocation = locationId;
     return true;
 }
 
@@ -57,12 +84,12 @@ export function examineObject(objectId) {
     }
     
     // Only consume time if we can actually examine it
-    if (!consumeTime(1, 'examine')) {
+    if (!obj.flavour && !consumeTime(1, 'examine')) {
         return null; // Time ran out
     }
     
-    // Increase suspicion when examining objects (investigating raises suspicion)
-    increaseSuspicion(5, 'examine_object');
+    // Increase suspicion when examining objects (investigating raises suspicion); scenery costs nothing
+    if (!obj.flavour) increaseSuspicion(2, 'examine_object');
     
     gameState.examinedObjects.add(objectId);
     
@@ -71,7 +98,7 @@ export function examineObject(objectId) {
     if (objectId === 'body' && gameState.activeScenario) {
         if (!gameState.autopsyUnlocked) {
             unlockAutopsy();
-            increaseSuspicion(10, 'examine_body');
+            increaseSuspicion(3, 'examine_body');
         }
         autopsyText = gameState.activeScenario.autopsyText || null;
     }
@@ -124,15 +151,27 @@ export function examineObject(objectId) {
     }
     
     // Add clue if object has one (from dynamic clue system)
+    const clueIsNew = Boolean(obj.clue) && !gameState.discoveredClues.has(obj.clue.id);
     if (obj.clue) {
         addClue(obj.clue.id, obj.clue.title, obj.clue.text);
     }
+
+    // Red-herring evidence and the evidence that clears it (innocent suspects only)
+    const extraClues = [];
+    getObjectEvidence(objectId).forEach((e) => {
+        if (!gameState.discoveredClues.has(e.id)) {
+            addClue(e.id, e.title, e.text);
+            extraClues.push(e);
+        }
+    });
     
     return {
         objectId,
         name: obj.name,
         description: obj.description,
         clue: obj.clue,
+        clueIsNew,
+        extraClues,
         foundWeapon: foundWeapon,
         autopsyText: autopsyText
     };
@@ -154,6 +193,7 @@ export function interrogateSuspect(suspectId) {
         return null; // Time ran out
     }
     
+    const firstTalk = !gameState.interrogatedSuspects.has(suspectId);
     gameState.interrogatedSuspects.add(suspectId);
     
     // Unlock character profile (validation: profiles hidden until interaction)
@@ -172,20 +212,54 @@ export function interrogateSuspect(suspectId) {
     }
     
     // Increase suspicion based on dialogue
-    if (dialogue.suspicionIncrease) {
+    if (dialogue.suspicionIncrease && firstTalk) {
         increaseSuspicion(dialogue.suspicionIncrease, `interrogate_${suspectId}`);
     }
     
-    // Update character profile from dialogue (adds motive/opportunity)
-    updateProfileFromDialogue(suspectId, dialogue);
+    // What this person tells you becomes journal evidence (only where it applies to this case)
+    const newEvidence = [];
+    getTalkEvidence(suspectId).forEach((e) => {
+        if (!gameState.discoveredClues.has(e.id)) {
+            addClue(e.id, e.title, e.text);
+            newEvidence.push(e);
+        }
+    });
     
     // Update character profile with dialogue text
     updateCharacterProfile(suspectId, dialogue.text, dialogue.suspicionIncrease > 10);
     
     return {
         suspect: suspect,
-        dialogue: dialogue
+        dialogue: dialogue,
+        newEvidence
     };
+}
+
+/**
+ * Confront a suspect with a clue from the journal. Free of time, but a wasted
+ * confrontation raises suspicion a little; pushing the culprit does too.
+ * @param {string} suspectId
+ * @param {string} clueId  id of a discovered journal clue
+ * @returns {{outcome:string, reply:string, newClues:object[], suspect:object}|null}
+ */
+export function confrontSuspect(suspectId, clueId) {
+    const suspect = suspects[suspectId];
+    if (!suspect || gameState.gameOver) return null;
+    const result = confront(suspectId, clueId);
+    result.newClues.forEach((c) => addClue(c.id, c.title, c.text));
+    if (result.outcome === 'nothing') {
+        // The first miss with a given clue is a free warning; repeating it costs suspicion
+        const key = `${suspectId}|${clueId}`;
+        if (!failedConfronts.has(key)) {
+            failedConfronts.add(key);
+            result.outcome = 'hint';
+            result.reply = confrontHint(suspectId, clueId) + ' (No harm done this time, but pressing the same point again will raise suspicion.)';
+        } else {
+            increaseSuspicion(2, 'confront_miss');
+        }
+    }
+    if (result.outcome === 'contradiction') increaseSuspicion(3, 'confront_culprit');
+    return { ...result, suspect };
 }
 
 /**
@@ -219,7 +293,7 @@ export function getAvailableActions() {
                 id: action.id,
                 text: action.text,
                 target: action.location,
-                timeCost: action.timeCost || 1
+                timeCost: action.timeCost ?? 1
             });
         } else if (action.object) {
             const examined = gameState.examinedObjects.has(action.object);
@@ -228,7 +302,7 @@ export function getAvailableActions() {
                 id: action.id,
                 text: examined ? `${action.text} (Examined)` : action.text,
                 target: action.object,
-                timeCost: action.timeCost || 1,
+                timeCost: action.timeCost ?? 1,
                 examined: examined
             });
         }
@@ -256,6 +330,19 @@ export function getAvailableActions() {
         });
     });
     
+    // Confronting someone who is here is free: no time, no suspicion just to open the conversation
+    if (gameState.journalEntries.length > 0 && !gameState.gameOver) {
+        actions.filter((a) => a.type === 'interrogate').forEach((a) => {
+            actions.push({
+                type: 'confront',
+                id: `confront_${a.target}`,
+                target: a.target,
+                text: `Confront ${suspects[a.target]?.name || a.target} with evidence`,
+                timeCost: 0
+            });
+        });
+    }
+
     // Add accusation action if conditions are met
     if (canAccuse() && gameState.phase === 'investigation') {
         actions.push({

@@ -5,7 +5,7 @@
  */
 
 import { gameState } from './game/state.js';
-import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, getAccusationData, processAccusation } from './game/logic.js';
+import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, confrontSuspect, quickTravel, getAccusationData, processAccusation } from './game/logic.js';
 import {
     initUI,
     updateStats,
@@ -16,6 +16,7 @@ import {
     renderAccusationInterface,
     showExaminationResult,
     showInterrogationResult,
+    showConfrontPicker,
     captureResultPanelOpener,
     isResultPanelOpen,
     hideModal
@@ -25,6 +26,8 @@ import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMy
 import { importSaveFromHash, maybeRenderHandoffBanner, bindSharedBar } from './game/ecosystem.js';
 import { OPENING_COMIC_ID, resolveEndingComicId } from './game/comic-map.js';
 import { playComic, isComicOpen, showComicCover, hideComicCover } from './game/comics.js';
+import { initLandscape, syncLandscapeChoices, clearLandscapeScene } from './game/landscape.js';
+import { initAccusationCue } from './game/scrollcue.js';
 
 let uiEpoch = 0;
 let comicSequenceActive = false;
@@ -82,11 +85,13 @@ async function updateUI() {
     updateJournal();
     
     if (gameState.gameOver && gameState.ending) {
+        clearLandscapeScene();
         clearSave();
         const comicId = resolveEndingComicId({
             ending: gameState.ending,
             scenarioId: gameState.activeScenario?.id || null,
-            autopsyUnlocked: Boolean(gameState.autopsyUnlocked)
+            autopsyUnlocked: Boolean(gameState.autopsyUnlocked),
+            cause: gameState.endingCause || null
         });
         if (comicId) {
             comicSequenceActive = true;
@@ -115,8 +120,10 @@ async function updateUI() {
         return;
     }
     
+    document.body.classList.toggle('accusation-active', gameState.phase === 'accusation' && !gameState.gameOver);
     if (gameState.phase === 'accusation') {
         const accusationData = getAccusationData();
+        clearLandscapeScene();
         renderAccusationInterface(accusationData, handleAccusation);
         return;
     }
@@ -131,7 +138,9 @@ async function updateUI() {
         });
     }
     
-    renderChoices(getAvailableActions() || [], handleAction);
+    const actions = getAvailableActions() || [];
+    renderChoices(actions, handleAction);
+    syncLandscapeChoices(gameState.currentLocation || 'grandHall', actions, handleAction);
 }
 
 function showLoadingState() {
@@ -150,6 +159,16 @@ function showLoadingState() {
     }
 }
 
+document.addEventListener('map-travel', (e) => {
+    const roomId = e.detail && e.detail.roomId;
+    if (gameState.gameOver || isComicOpen() || comicSequenceActive || isResultPanelOpen()) return;
+    playSFX('sfx_door');
+    if (quickTravel(roomId)) {
+        saveGame();
+        updateUI();
+    }
+});
+
 function handleAction(action, sourceButton = null) {
     if (gameState.gameOver || isComicOpen() || comicSequenceActive) {
         return;
@@ -158,7 +177,7 @@ function handleAction(action, sourceButton = null) {
     if (isResultPanelOpen()) {
         return;
     }
-    if (action.type === 'examine' || action.type === 'interrogate') {
+    if (action.type === 'examine' || action.type === 'interrogate' || action.type === 'confront') {
         captureResultPanelOpener(sourceButton);
     }
     
@@ -189,11 +208,33 @@ function handleAction(action, sourceButton = null) {
             break;
         }
             
+        case 'confront': {
+            // free: no time and no suspicion just to reopen the conversation
+            showConfrontPicker(action.target, {
+                onConfront: (suspectId, clueId) => {
+                    const outcome = confrontSuspect(suspectId, clueId);
+                    updateStats();
+                    saveGame();
+                    updateUI();
+                    return outcome;
+                }
+            });
+            break;
+        }
+
         case 'interrogate': {
             const interrogateResult = interrogateSuspect(action.target);
             updateStats();
             if (interrogateResult) {
-                showInterrogationResult(interrogateResult);
+                showInterrogationResult(interrogateResult, {
+                    onConfront: (suspectId, clueId) => {
+                        const outcome = confrontSuspect(suspectId, clueId);
+                        updateStats();
+                        saveGame();
+                        updateUI();
+                        return outcome;
+                    }
+                });
                 saveGame();
                 updateUI();
             } else {
@@ -296,6 +337,24 @@ function wireTitleScreen() {
         });
     }
 
+    // Touch safety net: if a finger lifts on a title button and the browser never delivers the
+    // click (some emulators/overlays swallow it), activate the button ourselves, exactly once.
+    [beginBtn, continueBtn].forEach((btn) => {
+        if (!btn) return;
+        let pending = null;
+        btn.addEventListener('click', () => { if (pending) { clearTimeout(pending); pending = null; } });
+        btn.addEventListener('pointerup', (e) => {
+            if (e.pointerType === 'mouse' || e.button > 0) return;
+            const r = btn.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+            if (pending) clearTimeout(pending);
+            pending = setTimeout(() => {
+                pending = null;
+                if (!btn.classList.contains('hidden') && !document.getElementById('title-screen')?.classList.contains('hidden')) btn.click();
+            }, 350);
+        });
+    });
+
     if (continueBtn) {
         continueBtn.addEventListener('click', () => enterPlay(false));
         continueBtn.classList.toggle('hidden', !hasSave());
@@ -329,6 +388,8 @@ function startGame() {
         bindSharedBar();
         maybeRenderHandoffBanner();
         initUI();
+        initLandscape();
+        initAccusationCue();
         wireTitleScreen();
         showTitleScreen();
     } catch (error) {

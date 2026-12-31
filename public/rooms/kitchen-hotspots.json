@@ -1,0 +1,85 @@
+{
+  "room": "kitchen",
+  "image": "rooms/kitchen.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "blackthorne-comics/source-check/game/scenes.js kitchen block (lines 48-58)",
+  "hotspots": [
+    {
+      "id": "go_hall",
+      "label": "Return to Grand Hall",
+      "type": "exit",
+      "painted": "closed dark oak panelled door with brass handle, left wall, beside the hanging copper pans",
+      "box": [
+        282,
+        92,
+        548,
+        862
+      ],
+      "tap": [
+        415,
+        500
+      ]
+    },
+    {
+      "id": "examine_cabinet",
+      "object": "cabinet",
+      "label": "Search the cabinets",
+      "painted": "tall carved oak dresser with open shelves of copper pots and kettles and drawers below, left wall; lower oak cupboards with copper pots continue to the left edge",
+      "box": [
+        762,
+        42,
+        1004,
+        826
+      ],
+      "tap": [
+        885,
+        430
+      ]
+    },
+    {
+      "id": "go_servants",
+      "label": "Go to Servants' Quarters",
+      "type": "exit",
+      "painted": "closed oak panelled door with carved frame and brass handle, back wall between the windows and the range",
+      "box": [
+        2056,
+        66,
+        2316,
+        826
+      ],
+      "tap": [
+        2186,
+        470
+      ]
+    },
+    {
+      "id": "examine_kettle",
+      "object": "kettle",
+      "label": "Examine the kettle",
+      "painted": "copper kettle on the black cast-iron range, fire burning, copper pans hanging above",
+      "box": [
+        2478,
+        446,
+        2632,
+        592
+      ],
+      "tap": [
+        2556,
+        530
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "open stone flags and runner, no furniture; dresser ends at x~1004, servants door begins at x~2056"
+  },
+  "notes": "Both doors kept left of x~2720 so neither sits under the right-edge room-nav buttons in landscape."
+}

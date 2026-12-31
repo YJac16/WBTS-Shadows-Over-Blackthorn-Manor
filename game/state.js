@@ -18,6 +18,7 @@
 import { getRandomScenario } from './scenarios.js';
 import { randomizeWeaponLocations } from './weapons.js';
 import { randomizeCharacterLocations } from './scenes.js';
+import { getSuspectBoard, failedConfronts, hintCounts } from './deduction.js';
 import { validateScenarioInitialization, validateReplayIntegrity, logDebugInfo, validateAccusationPrerequisites, isWeaponValidForScenario } from './validation.js';
 
 export const gameState = {
@@ -25,8 +26,8 @@ export const gameState = {
     activeScenario: null,
     
     // Time system
-    timeRemaining: 30,
-    maxTime: 30,
+    timeRemaining: 45,
+    maxTime: 45,
     
     // Suspicion system
     suspicionLevel: 0,
@@ -71,6 +72,7 @@ export const gameState = {
     
     gameOver: false,
     ending: null,
+    endingCause: null, // 'suspicion' when the killer noticed you before time ran out
     
     // Legacy support
     solution: null,
@@ -106,6 +108,8 @@ function applyLegacyAccessors() {
  * Randomly selects scenario, weapon slots, and character rooms
  */
 export function resetGameState() {
+    failedConfronts.clear();
+    hintCounts.clear();
     gameState.activeScenario = getRandomScenario();
     gameState.weaponLocations = randomizeWeaponLocations(gameState.activeScenario?.id || null);
     gameState.characterLocations = randomizeCharacterLocations();
@@ -113,8 +117,8 @@ export function resetGameState() {
     gameState.currentLocation = 'grandHall';
     gameState.phase = 'investigation';
     
-    gameState.timeRemaining = 30;
-    gameState.maxTime = 30;
+    gameState.timeRemaining = 45;
+    gameState.maxTime = 45;
     
     gameState.suspicionLevel = 0;
     
@@ -139,6 +143,7 @@ export function resetGameState() {
     gameState.accusation = { suspect: null, weapon: null };
     gameState.gameOver = false;
     gameState.ending = null;
+    gameState.endingCause = null;
     
     applyLegacyAccessors();
     
@@ -173,6 +178,7 @@ export function applyLoadedState(data) {
     gameState.accusation = data.accusation || { suspect: null, weapon: null };
     gameState.gameOver = !!data.gameOver;
     gameState.ending = data.ending;
+    gameState.endingCause = data.endingCause || null;
     applyLegacyAccessors();
 }
 
@@ -219,6 +225,15 @@ export function increaseSuspicion(amount = 10, reason = 'unknown') {
     }
     
     gameState.suspicionLevel = Math.min(gameState.maxSuspicion, gameState.suspicionLevel + amount);
+
+    // Reaching the limit means the killer has noticed you: same ending as running out of time
+    if (gameState.suspicionLevel >= gameState.maxSuspicion && !gameState.gameOver && gameState.activeScenario
+        && !reason.includes('accusation')) {
+        gameState.gameOver = true;
+        gameState.phase = 'ending';
+        gameState.ending = 'timeout';
+        gameState.endingCause = 'suspicion';
+    }
 }
 
 /**
@@ -291,8 +306,10 @@ export function makeAccusation(suspect, weapon) {
     const weaponConsistent = isWeaponValidForScenario(weapon, gameState.activeScenario);
     
     // Check if player has discovered motive and opportunity for the suspect
-    const hasMotive = gameState.knownCharacters[suspect]?.motives?.length > 0;
-    const hasOpportunity = gameState.knownCharacters[suspect]?.opportunities?.length > 0;
+    // (worked out from evidence in game/deduction.js: two motive pieces and two opportunity pieces)
+    const board = getSuspectBoard(suspect);
+    const hasMotive = board.motive.count >= board.motive.needed;
+    const hasOpportunity = board.opportunity.count >= board.opportunity.needed;
     
     // Success requires: correct suspect, correct weapon, autopsy consistency, and evidence
     if (correctSuspect && correctWeapon && weaponConsistent && hasMotive && hasOpportunity) {

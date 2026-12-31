@@ -6,6 +6,7 @@ import { gameState, applyLoadedState, resetGameState } from './state.js';
 import { getScenarioById } from './scenarios.js';
 import { migrateWeaponPlacements, ALL_WEAPONS } from './weapons.js';
 import { validateWeaponPlacements } from './validation.js';
+import { migrateLegacyEvidence } from './deduction.js';
 
 const SAVE_KEY = 'wbts_blackthorn_save_v1';
 
@@ -16,6 +17,7 @@ const SAVE_KEY = 'wbts_blackthorn_save_v1';
 export function serializeGameState() {
     return {
         version: 1,
+        deductionVersion: 2,
         activeScenarioId: gameState.activeScenario?.id || null,
         timeRemaining: gameState.timeRemaining,
         maxTime: gameState.maxTime,
@@ -36,7 +38,8 @@ export function serializeGameState() {
         phase: gameState.phase,
         accusation: gameState.accusation,
         gameOver: gameState.gameOver,
-        ending: gameState.ending
+        ending: gameState.ending,
+        endingCause: gameState.endingCause
     };
 }
 
@@ -124,6 +127,17 @@ export function loadGame() {
                 }
                 next = { ...next, discoveredClues: Array.from(clues), journalEntries: journal };
             }
+        }
+
+        // Saves from before evidence was spread out: keep the credit the culprit already had
+        if (next.deductionVersion !== 2) {
+            const legacy = migrateLegacyEvidence(next.knownCharacters, scenario.culprit);
+            if (legacy.length > 0) {
+                next = { ...next, discoveredClues: Array.from(new Set([...(next.discoveredClues || []), ...legacy])), deductionVersion: 2 };
+            } else {
+                next = { ...next, deductionVersion: 2 };
+            }
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
         }
 
         applyLoadedState({

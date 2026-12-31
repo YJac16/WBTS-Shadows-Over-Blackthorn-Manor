@@ -12,6 +12,7 @@ const logic = await import(ROOT + 'game/logic.js');
 const weapons = await import(ROOT + 'game/weapons.js');
 const scenarios = await import(ROOT + 'game/scenarios.js');
 const scenes = await import(ROOT + 'game/scenes.js');
+const deduction = await import(ROOT + 'game/deduction.js');
 const { gameState, resetGameState } = state;
 
 const SCENARIO_IDS = ['wife_poison', 'victor_sharp', 'gardener_blunt', 'doctor_precision', 'maid_knife'];
@@ -91,6 +92,7 @@ for (const scenarioId of SCENARIO_IDS) {
   for (let seed = 1; seed <= SEEDS; seed++) {
     withSeed(seed * 1000 + SCENARIO_IDS.indexOf(scenarioId), () => {
       resetGameState();
+      gameState.timeRemaining = 999; gameState.maxTime = 999; // reachability test: time balance is covered elsewhere
       summary.runs++;
       assert.equal(gameState.activeScenario.id, scenarioId);
       const locs = gameState.weaponLocations;
@@ -117,11 +119,20 @@ for (const scenarioId of SCENARIO_IDS) {
         goTo(objectRoom[slot]);
         if (!gameState.gameOver) logic.examineObject(slot);
       }
-      // Interrogate culprit
+      // Gather the case: search every object, hear every statement, confront the culprit
       const culprit = gameState.activeScenario.culprit;
+      for (const oid of Object.keys(objectRoom)) {
+        if (gameState.gameOver) break;
+        if (!gameState.examinedObjects.has(oid)) { goTo(objectRoom[oid]); if (!gameState.gameOver) logic.examineObject(oid); }
+      }
+      for (const who of Object.keys(gameState.characterLocations)) {
+        if (gameState.gameOver) break;
+        goTo(gameState.characterLocations[who]);
+        if (!gameState.gameOver) logic.interrogateSuspect(who);
+      }
       if (!gameState.gameOver) {
-        goTo(gameState.characterLocations[culprit]);
-        if (!gameState.gameOver) logic.interrogateSuspect(culprit);
+        const cp = deduction.culpritPieces().find(p => p.via.confront);
+        logic.confrontSuspect(culprit, cp.via.confront);
       }
       if (!gameState.gameOver) logic.processAccusation(culprit, target);
       const solved = gameState.ending === 'true';
@@ -133,3 +144,12 @@ for (const scenarioId of SCENARIO_IDS) {
 restoreScenarios();
 
 console.log(JSON.stringify({ root: ROOT, slots: slots.length, ...summary, failures: summary.failures, failureCount: summary.failures.length }, null, 1));
+
+assert.equal(summary.failures.length, 0, 'every seed of every scenario is solvable with full evidence');
+assert.equal(summary.portraitHasWeapon, 0, 'no weapon is ever hidden behind the family portrait');
+assert.equal(summary.bodyHasWeapon, 0);
+// each weapon only ever lands in a believable slot
+{
+  const w = await import(ROOT + 'game/weapons.js');
+  for (const id of Object.keys(w.ALL_WEAPONS)) assert.ok((w.WEAPON_PLAUSIBLE_SLOTS[id] || []).length >= 3, id + ' has several believable slots');
+}

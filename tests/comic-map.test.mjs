@@ -39,3 +39,8 @@ test('unknown endings produce no comic', () => {
     assert.equal(resolveEndingComicId({ ending: 'true', scenarioId: 'unknown', autopsyUnlocked: true }), null);
     assert.equal(resolveEndingComicId({}), null);
 });
+
+test('suspicion ending uses the Inconsistent Evidence comic, running out of time keeps cs-11', () => {
+    assert.equal(resolveEndingComicId({ ending: 'timeout', scenarioId: 'wife_poison', autopsyUnlocked: false, cause: 'suspicion' }), 'cs-10');
+    assert.equal(resolveEndingComicId({ ending: 'timeout', scenarioId: 'wife_poison', autopsyUnlocked: false }), 'cs-11');
+});

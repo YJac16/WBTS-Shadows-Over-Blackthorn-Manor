@@ -248,3 +248,18 @@ To change the solution, update `gameState.trueSolution` in `state.js` and adjust
 
 
 
+
+## Landscape play (greybox step)
+
+Single-player landscape touch layout, placeholder visuals only. Story, logic, text and saves are untouched.
+
+- `landscape.css` + `game/landscape.js`: `body.ls` is set in any landscape viewport (`?legacy=1` turns it off). Portrait phones get a "Rotate your phone" prompt (with a portrait fallback button).
+- `game/pan.js`: horizontal scene pan (touch + mouse, inertia, clamped). A 10px threshold separates drag from tap; the click after a drag is swallowed, so a swipe never navigates or triggers an action.
+- `game/hotspots.js`: per-room hotspot data (`ROOM_HOTSPOTS`). Each hotspot points at an existing action id and runs the same handler as the choice button. Talk hotspots only exist for characters actually present in the room. Short room-button labels live in `NAV_SHORT_LABELS`.
+- Rooms change only through the right-edge room buttons (the existing navigate choices, re-parented).
+- `gym.html` / `gym.js`: test gym for pan and hotspot feel in isolation (`/play/blackthorn/gym.html`).
+- Comics (`game/comics.js`): one continuous strip that scrolls left to right, optional Auto scroll, tap to pause, Skip. Art order of preference: (1) `public/comics/landscape-comics.json` (comic id -> ordered 1920x1080 panels in `public/comics/landscape/<folder>/NN.webp`), used whenever a comic has an entry; (2) a `landscape` key in `comics/<id>/meta.json` (`strip` or `panels`); (3) the old portrait slices laid side by side as the fallback (also used if the manifest or its first panel fails to load).
+- Tests: `npm run test:landscape` (pan/hotspot/comic/full true-ending playthrough at 844x390 touch and 1280x720 mouse; needs a running preview and Playwright).
+
+### Character figures (landscape)
+When a character is in the current room (an existing `interrogate` action, driven by `gameState.characterLocations`), `game/hotspots.js` draws a figure for them in the scene and puts the talk hotspot on it (tapping the figure also talks). Art is looked up at `public/characters/<id>-figure.png` (swap in the art team's full-body PNG by replacing the file; currently background-removed waist-up cut-outs of the existing portraits). Fallbacks: the cropped portrait (`CHARACTER_ART`), then a labelled silhouette. Standing spots live in `ROOM_FIGURES`. No story, logic or randomisation is touched. When transparent cut-outs arrive, add them to `CHARACTER_ART`.

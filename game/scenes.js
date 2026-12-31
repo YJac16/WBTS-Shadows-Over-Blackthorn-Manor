@@ -27,7 +27,9 @@ export const rooms = {
             { id: 'go_kitchen', text: 'Go to the Kitchen', location: 'kitchen', timeCost: 1 },
             { id: 'go_corridor', text: 'Go to the Upstairs Corridor', location: 'corridor', timeCost: 1 },
             { id: 'go_garden', text: 'Go to the Garden', location: 'garden', timeCost: 1 },
-            { id: 'examine_portrait', text: 'Examine the family portrait', object: 'portrait', timeCost: 1 }
+            { id: 'examine_portrait', text: 'Examine the family portrait', object: 'portrait', timeCost: 1 },
+            { id: 'examine_staircase', text: 'Study the grand staircase', object: 'grand_staircase', timeCost: 1 },
+            { id: 'examine_candelabra', text: 'Look at the candelabra', object: 'hall_candelabra', timeCost: 1 }
         ]
     },
     
@@ -53,7 +55,8 @@ export const rooms = {
             { id: 'go_hall', text: 'Return to Grand Hall', location: 'grandHall', timeCost: 1 },
             { id: 'go_servants', text: 'Go to Servants\' Quarters', location: 'servants', timeCost: 1 },
             { id: 'examine_kettle', text: 'Examine the kettle', object: 'kettle', timeCost: 1 },
-            { id: 'examine_cabinet', text: 'Search the cabinets', object: 'cabinet', timeCost: 1 }
+            { id: 'examine_cabinet', text: 'Search the cabinets', object: 'cabinet', timeCost: 1 },
+            { id: 'examine_pantry', text: 'Look in the pantry', object: 'pantry', timeCost: 1 }
         ]
     },
     
@@ -64,7 +67,8 @@ export const rooms = {
         actions: [
             { id: 'go_kitchen', text: 'Return to Kitchen', location: 'kitchen', timeCost: 1 },
             { id: 'examine_chest', text: 'Examine the chest of drawers', object: 'chest', timeCost: 1 },
-            { id: 'examine_window', text: 'Look out the window', object: 'window', timeCost: 1 }
+            { id: 'examine_window', text: 'Look out the window', object: 'window', timeCost: 1 },
+            { id: 'examine_servants_bed', text: 'Look at the narrow bed', object: 'servants_bed', timeCost: 1 }
         ]
     },
     
@@ -76,7 +80,10 @@ export const rooms = {
             { id: 'go_hall', text: 'Return to Grand Hall', location: 'grandHall', timeCost: 1 },
             { id: 'go_eleanor_room', text: 'Go to Eleanor\'s Room', location: 'eleanorRoom', timeCost: 1 },
             { id: 'go_marcus_room', text: 'Go to Victor\'s Room', location: 'marcusRoom', timeCost: 1 },
-            { id: 'go_medical_room', text: 'Go to Medical Room', location: 'medicalRoom', timeCost: 1 }
+            { id: 'go_medical_room', text: 'Go to Medical Room', location: 'medicalRoom', timeCost: 1 },
+            { id: 'examine_gallery', text: 'Study the portrait gallery', object: 'gallery', timeCost: 1 },
+            { id: 'examine_side_table', text: 'Check the side table', object: 'side_table', timeCost: 1 },
+            { id: 'examine_linen', text: 'Open the linen cupboard', object: 'linen_cupboard', timeCost: 1 }
         ]
     },
     
@@ -87,7 +94,8 @@ export const rooms = {
         actions: [
             { id: 'go_corridor', text: 'Return to Corridor', location: 'corridor', timeCost: 1 },
             { id: 'examine_vanity', text: 'Examine the vanity', object: 'vanity', timeCost: 1 },
-            { id: 'examine_letter', text: 'Read the letter', object: 'letter', timeCost: 1 }
+            { id: 'examine_letter', text: 'Read the letter', object: 'letter', timeCost: 1 },
+            { id: 'examine_wardrobe', text: 'Look in the wardrobe', object: 'wardrobe', timeCost: 1 }
         ]
     },
     
@@ -98,7 +106,8 @@ export const rooms = {
         actions: [
             { id: 'go_corridor', text: 'Return to Corridor', location: 'corridor', timeCost: 1 },
             { id: 'examine_papers', text: 'Examine the business papers', object: 'papers', timeCost: 1 },
-            { id: 'examine_briefcase', text: 'Search the briefcase', object: 'briefcase', timeCost: 1 }
+            { id: 'examine_briefcase', text: 'Search the briefcase', object: 'briefcase', timeCost: 1 },
+            { id: 'examine_trunk', text: 'Open the travel trunk', object: 'travel_trunk', timeCost: 1 }
         ]
     },
     
@@ -108,7 +117,10 @@ export const rooms = {
         description: 'The manor\'s garden stretches before you. Well-tended flower beds and hedges line the paths. A small shed stands at the far edge. The storm has left everything damp and dark.',
         actions: [
             { id: 'go_hall', text: 'Return to Grand Hall', location: 'grandHall', timeCost: 1 },
-            { id: 'go_gardenShed', text: 'Go to Garden Shed', location: 'gardenShed', timeCost: 1 }
+            { id: 'go_gardenShed', text: 'Go to Garden Shed', location: 'gardenShed', timeCost: 1 },
+            { id: 'examine_flower_beds', text: 'Search the flower beds', object: 'flower_beds', timeCost: 0 },
+            { id: 'examine_bench', text: 'Check the garden bench', object: 'garden_bench', timeCost: 0 },
+            { id: 'examine_fountain', text: 'Look at the fountain', object: 'fountain', timeCost: 0 }
         ]
     },
     
@@ -118,7 +130,9 @@ export const rooms = {
         description: 'A small shed at the edge of the garden. Gardening tools hang on the walls. The air smells of earth and something chemical.',
         actions: [
             { id: 'go_garden', text: 'Return to Garden', location: 'garden', timeCost: 1 },
-            { id: 'examine_tools', text: 'Examine the gardening tools', object: 'tools', timeCost: 1 }
+            { id: 'examine_tools', text: 'Examine the gardening tools', object: 'tools', timeCost: 1 },
+            { id: 'examine_workbench', text: 'Search the workbench', object: 'workbench', timeCost: 1 },
+            { id: 'examine_potting_shelf', text: 'Check the potting shelf', object: 'potting_shelf', timeCost: 1 }
         ]
     },
     
@@ -129,7 +143,9 @@ export const rooms = {
         actions: [
             { id: 'go_corridor', text: 'Return to Corridor', location: 'corridor', timeCost: 1 },
             { id: 'examine_medical_bag', text: 'Examine the medical bag', object: 'medical_bag', timeCost: 1 },
-            { id: 'examine_medical_supplies', text: 'Examine medical supplies', object: 'medical_supplies', timeCost: 1 }
+            { id: 'examine_medical_supplies', text: 'Examine medical supplies', object: 'medical_supplies', timeCost: 1 },
+            { id: 'examine_instruments', text: 'Inspect the instrument tray', object: 'instrument_tray', timeCost: 1 },
+            { id: 'examine_cot', text: 'Look at the cot', object: 'medical_cot', timeCost: 1 }
         ]
     }
 };
@@ -160,6 +176,121 @@ export const objects = {
         }
     },
     
+    grand_staircase: {
+        id: 'grand_staircase',
+        name: 'Grand Staircase',
+        description: 'The great staircase climbs into shadow beneath the storm-lit windows. Damp footprints are drying on the lowest steps: someone came down in a hurry, or went up quietly.',
+        clueId: null
+    },
+
+    hall_candelabra: {
+        id: 'hall_candelabra',
+        name: 'Candelabra',
+        description: 'Candles burn on the newel post, each at a different height. One has been pinched out by a hand, not by a draught, and the wax is still soft.',
+        clueId: null
+    },
+
+    pantry: {
+        id: 'pantry',
+        name: 'Pantry',
+        description: 'Shelves of tins, jars and hung game. The pantry is tidy, and something has been moved on the second shelf: a gap among the jars, still clean of dust.',
+        clueId: null
+    },
+
+    servants_bed: {
+        id: 'servants_bed',
+        name: 'Narrow Bed',
+        description: 'A neatly made bed with a worn quilt. A rosary and a folded handkerchief sit on the sill beside it. Nothing here is hidden. Whoever sleeps here has little to hide.',
+        clueId: null
+    },
+
+    gallery: {
+        id: 'gallery',
+        name: 'Portrait Gallery',
+        description: 'Blackthorn ancestors glare down from gilt frames. One portrait of a stern woman has been tilted slightly, as if someone brushed past it in a hurry.',
+        clueId: null
+    },
+
+    side_table: {
+        id: 'side_table',
+        name: 'Side Table',
+        description: 'A small table by the stairs, holding a candlestick, a brass bell and a lamp. The dust is disturbed around the lamp, as if it was lifted and put back.',
+        clueId: null
+    },
+
+    linen_cupboard: {
+        id: 'linen_cupboard',
+        name: 'Linen Cupboard',
+        description: 'Sheets, towels and tablecloths are stacked with care. A damp hand towel has been stuffed behind them, still warm from the radiator.',
+        clueId: null
+    },
+
+    wardrobe: {
+        id: 'wardrobe',
+        name: 'Wardrobe',
+        description: 'Eleanor\'s gowns hang in a long row. The dark mourning dress at the end has never been worn, as if she bought it in advance, or as if she expected to need it.',
+        clueId: null
+    },
+
+    travel_trunk: {
+        id: 'travel_trunk',
+        name: 'Travel Trunk',
+        description: 'A well-travelled trunk, strapped shut. Inside, shirts folded in tissue and a pair of polished shoes. A man who packs this carefully is used to leaving quickly.',
+        clueId: null
+    },
+
+    flower_beds: {
+        id: 'flower_beds',
+        flavour: true, // atmosphere only: costs no time and no suspicion
+        name: 'Flower Beds',
+        description: 'The beds are freshly turned despite the weather. Footprints cross them in the mud, some deep and some shallow, all washed half away by the rain.',
+        clueId: null
+    },
+
+    garden_bench: {
+        id: 'garden_bench',
+        flavour: true, // atmosphere only: costs no time and no suspicion
+        name: 'Garden Bench',
+        description: 'A stone bench under a dripping yew. Cigarette ends lie in the gravel at its foot: someone sat here a long time, waiting or thinking.',
+        clueId: null
+    },
+
+    fountain: {
+        id: 'fountain',
+        flavour: true, // atmosphere only: costs no time and no suspicion
+        name: 'Stone Fountain',
+        description: 'The fountain has overflowed in the storm, and its basin is full of leaves and rainwater. At the bottom, a glint, only a coin, wished away by someone long ago.',
+        clueId: null
+    },
+
+    workbench: {
+        id: 'workbench',
+        name: 'Workbench',
+        description: 'A scarred workbench with sharpening stones and oily rags. The nearest rag is fresh, and it smells faintly of linseed and something sharper.',
+        clueId: null
+    },
+
+    potting_shelf: {
+        id: 'potting_shelf',
+        name: 'Potting Shelf',
+        description: 'Rows of terracotta pots and a few labelled bottles of garden chemicals. One label has been scraped off with a thumbnail.',
+        clueId: null
+    },
+
+    instrument_tray: {
+        id: 'instrument_tray',
+        name: 'Instrument Tray',
+        description: 'A steel tray of clean instruments laid out in order. The doctor keeps his tools immaculate, and a careful observer would notice at once if anything was out of place.',
+        clueId: null
+    },
+
+    medical_cot: {
+        id: 'medical_cot',
+        name: 'Medical Cot',
+        description: 'A narrow cot with a starched sheet, turned down for a patient who never came. A chair beside it has been dragged closer, then pushed back.',
+        clueId: null
+    },
+
     desk: {
         id: 'desk',
         name: 'Desk',
@@ -171,6 +302,7 @@ export const objects = {
             if (scenario.id === 'victor_sharp') return 'embezzlement_evidence';
             if (scenario.id === 'wife_poison') return 'new_will';
             if (scenario.id === 'maid_knife') return 'lydia_theft_note';
+            if (scenario.id === 'gardener_blunt') return 'staff_cuts_memo';
             return null;
         }
     },
@@ -473,6 +605,15 @@ export function getWeapons() {
 /**
  * Dynamic endings based on active scenario
  */
+/**
+ * The true ending's motive line. Scenario motives are written as a sentence that already ends in
+ * a full stop ("...before his death."), so strip it and add one clean sentence of our own.
+ */
+function trueMotiveLine(motive) {
+    const m = String(motive || '').trim().replace(/[.\s—-]+$/, '');
+    return m ? `${m}. And so you had to silence him.` : 'You had to silence him.';
+}
+
 export function getEnding(endingType) {
     const scenario = gameState.activeScenario || gameState.solution;
     
@@ -507,7 +648,7 @@ export function getEnding(endingType) {
             title: 'The Truth Revealed',
             text: `You stand before the gathered suspects, your evidence laid out. The storm still rages outside, but inside, there is only silence.
 
-"You killed him, ${killerName}," you say, your voice steady. "You used the ${weaponName}. ${motive}—you had to silence him."
+"You killed him, ${killerName}," you say, your voice steady. "You used the ${weaponName}. ${trueMotiveLine(motive)}"
 
 ${killerName}'s composure finally breaks. The truth hangs in the air like smoke. Justice will be served, but the manor will never be the same.
 
@@ -541,7 +682,7 @@ ${accusedSuspectName === killerName
     ? `You were on the right track about the killer, but the weapon evidence doesn't align. The autopsy is clear: this weapon could not have caused the death.`
     : `Your accusation is wrong on multiple levels. The evidence doesn't support your theory.`}
 
-The investigation continues, but your credibility has been damaged. Time is running out.
+Your credibility is shattered. The accusation is struck from the record, the real killer walks free, and the storm swallows the truth.
 
 **FAILED: Evidence Inconsistency**`
         },
@@ -552,16 +693,16 @@ The investigation continues, but your credibility has been damaged. Time is runn
 
 The evidence doesn't align. Your accusation falls apart under scrutiny, and the real killer watches from the shadows, knowing they've escaped justice.
 
-${gameState.timeRemaining > 0 
-    ? `You still have time to reconsider, but suspicion is mounting.`
-    : `Time has run out. The truth remains buried.`}
+No one believes you after this. By dawn the real killer is gone, and the truth is buried with Charles Blackthorn.
 
 The storm continues, and Blackthorn Manor keeps its secrets.
 
 **FALSE ENDING: Justice Denied**`
         } : {
             title: 'The Charge Cannot Stand',
-            text: `You point your finger, but you never learned how Charles died. Without a cause of death, the charge cannot stand.`
+            text: `You point your finger, but you never learned how Charles died. Without a cause of death, the charge cannot stand, and the killer walks free.
+
+**FAILED: No Cause of Death**`
         },
         
         timeout: {

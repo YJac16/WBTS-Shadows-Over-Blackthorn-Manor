@@ -8,7 +8,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { chromium, webkit, devices } from 'playwright';
+import { createRequire } from 'node:module';
+
+const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
+let pw;
+try {
+  pw = await import('playwright');
+} catch {
+  pw = require('playwright');
+}
+const { chromium, webkit, devices } = pw.chromium ? pw : pw.default;
 
 const BASE = process.env.COMIC_BASE_URL || 'http://127.0.0.1:4173/play/blackthorn/';
 
@@ -53,12 +62,18 @@ async function comicState(page) {
   });
 }
 
+// Landscape art lives in comics/landscape/<folder>/NN.webp (see public/comics/landscape-comics.json),
+// so identify a comic by the first panel the manifest lists for it.
+import fs from 'node:fs';
+const LANDSCAPE = JSON.parse(fs.readFileSync(new URL('../public/comics/landscape-comics.json', import.meta.url), 'utf8'));
+const firstPanel = (id) => `/${LANDSCAPE[id][0]}`;
+
 async function waitForComic(page, comicId) {
-  await page.waitForFunction((id) => {
+  await page.waitForFunction((wanted) => {
     const overlay = document.getElementById('comic-overlay');
     const first = document.querySelector('#comic-column img');
-    return overlay && !overlay.hidden && first?.getAttribute('src')?.includes(`/comics/${id}/`);
-  }, comicId, { timeout: 10000 });
+    return overlay && !overlay.hidden && first?.getAttribute('src')?.includes(wanted);
+  }, firstPanel(comicId), { timeout: 10000 });
 }
 
 async function scrollComicToEnd(page) {
@@ -78,7 +93,16 @@ async function continueComic(page) {
 }
 
 async function clickChoice(page, text) {
-  await page.locator('#choices-container .choice-button', { hasText: text }).first().click();
+  // Landscape moves room buttons into #room-nav with short labels; the full text is kept in data-full-text.
+  const handle = await page.evaluateHandle((wanted) => {
+    const buttons = Array.from(document.querySelectorAll('#choices-container .choice-button, #room-nav .choice-button, #hotspot-layer .hotspot'));
+    return buttons.find((b) => (b.dataset.fullText || b.getAttribute('aria-label') || b.textContent || '').includes(wanted)
+      && (b.offsetParent !== null || b.classList.contains('hotspot'))) || null;
+  }, text);
+  const el = handle.asElement();
+  if (!el) throw new Error(`No visible choice containing "${text}"`);
+  // hotspots can sit off-screen until the scene is panned; a DOM click runs the same handler
+  await el.evaluate((node) => node.click());
 }
 
 async function closeModal(page) {
@@ -109,7 +133,7 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-01');
   let state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: opening comic should start at the top`);
+  assert.ok(state.scrollTop <= 60, `${label}: opening comic should start at the top`); // auto-scroll has already started
 
   await page.waitForFunction(() => document.querySelector('#comic-column img')?.getAttribute('src'));
   await scrollComicToEnd(page);
@@ -124,19 +148,17 @@ async function runViewport(browserType, contextOptions, label) {
 
   const wrongWeapon = Object.keys(save.weaponLocations).find((id) => id !== 'scalpel');
   const objectId = save.weaponLocations[wrongWeapon];
-  const roomOf = {
-    portrait: 'grandHall', body: 'study', desk: 'study', bookshelf: 'study', fireplace: 'study',
-    kettle: 'kitchen', cabinet: 'kitchen', chest: 'servants', window: 'servants', vanity: 'eleanorRoom',
-    letter: 'eleanorRoom', papers: 'marcusRoom', briefcase: 'marcusRoom', tools: 'gardenShed',
-    medical_bag: 'medicalRoom', medical_supplies: 'medicalRoom'
-  };
-  const labels = {
-    portrait: 'Examine the family portrait', desk: 'Search the desk', bookshelf: 'Examine the bookshelf',
-    fireplace: 'Examine the fireplace', kettle: 'Examine the kettle', cabinet: 'Search the cabinets',
-    chest: 'Examine the chest of drawers', window: 'Look out the window', vanity: 'Examine the vanity',
-    letter: 'Read the letter', papers: 'Examine the business papers', briefcase: 'Search the briefcase',
-    tools: 'Examine the gardening tools', medical_bag: 'Examine the medical bag', medical_supplies: 'Examine medical supplies'
-  };
+  // every examinable object, straight from the game's own room data (new objects included)
+  const { rooms: gameRooms } = await import('../game/scenes.js');
+  const roomOf = {};
+  const labels = {};
+  for (const [rid, room] of Object.entries(gameRooms)) {
+    for (const a of room.actions || []) {
+      if (!a.object) continue;
+      roomOf[a.object] = rid;
+      if (a.object !== 'body') labels[a.object] = a.text;
+    }
+  }
   const pathTo = {
     grandHall: [], study: ['Go to the Study'], kitchen: ['Go to the Kitchen'],
     servants: ['Go to the Kitchen', "Go to Servants' Quarters"], corridor: ['Go to the Upstairs Corridor'],
@@ -181,8 +203,8 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-10');
   state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: ending comic opened at scrollTop ${state.scrollTop}, expected 0`);
-  assert.match(state.firstSrc, /\/comics\/cs-10\/01\.webp/);
+  assert.ok(state.scrollTop <= 60, `${label}: ending comic opened at scrollTop ${state.scrollTop}, expected 0`); // auto-scroll has already started
+  assert.ok(state.firstSrc.includes(firstPanel('cs-10')), `expected cs-10 first panel, got ${state.firstSrc}`);
 
   await scrollComicToEnd(page);
   await continueComic(page);
@@ -191,11 +213,24 @@ async function runViewport(browserType, contextOptions, label) {
   await page.locator('#title-begin-btn').click();
   await waitForComic(page, 'cs-01');
   state = await comicState(page);
-  assert.equal(state.scrollTop, 0, `${label}: next opening comic opened at scrollTop ${state.scrollTop}, expected 0`);
+  assert.ok(state.scrollTop <= 60, `${label}: next opening comic opened at scrollTop ${state.scrollTop}, expected 0`); // auto-scroll has already started
 
   await browser.close();
 }
 
-await runViewport(chromium, { viewport: { width: 1280, height: 800 } }, 'desktop');
-await runViewport(webkit, { ...devices['iPhone 12'], viewport: { width: 390, height: 844 } }, 'phone');
+async function runPhone() {
+  // Phones are landscape now. Prefer WebKit (real iOS engine); fall back to Chromium where it isn't installed.
+  const phone = { ...devices['iPhone 12 landscape'], viewport: { width: 844, height: 390 } };
+  try {
+    await runViewport(webkit, phone, 'phone landscape (webkit)');
+  } catch (err) {
+    if (!/Executable doesn't exist|browserType\.launch/.test(String(err.message))) throw err;
+    console.warn('WebKit not installed; running the phone-landscape check in Chromium.');
+    const { defaultBrowserType, ...rest } = phone;
+    await runViewport(chromium, rest, 'phone landscape (chromium)');
+  }
+}
+
+await runViewport(chromium, { viewport: { width: 1280, height: 720 } }, 'desktop');
+await runPhone();
 console.log('Comic session reset checks passed on desktop and phone.');

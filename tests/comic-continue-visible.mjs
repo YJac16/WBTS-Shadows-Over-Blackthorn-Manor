@@ -1,6 +1,6 @@
 /**
- * Browser check: after scrolling a comic to the end with keyboard input,
- * Continue must sit fully inside the viewport with space below it.
+ * Browser check: after scrolling the (horizontal) comic strip to the end with keyboard
+ * input, Continue must sit fully inside the viewport with space below it.
  * This check does not click Continue, so Playwright cannot auto-scroll it into view.
  *
  * Requires a built preview, for example:
@@ -9,7 +9,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { chromium, webkit, devices } from 'playwright';
+import { createRequire } from 'node:module';
+
+const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
+let pw;
+try {
+  pw = await import('playwright');
+} catch {
+  pw = require('playwright');
+}
+const { chromium, webkit, devices } = pw.chromium ? pw : pw.default;
 
 const BASE = process.env.COMIC_BASE_URL || 'http://127.0.0.1:4173/play/blackthorn/';
 const MIN_SPACE_BELOW = 16;
@@ -81,6 +90,13 @@ async function runViewport(browserType, contextOptions, label) {
   await browser.close();
 }
 
-await runViewport(chromium, { viewport: { width: 1280, height: 800 } }, 'desktop');
-await runViewport(webkit, { ...devices['iPhone 12'], viewport: { width: 390, height: 844 } }, 'phone');
+await runViewport(chromium, { viewport: { width: 1280, height: 720 } }, 'desktop');
+try {
+  await runViewport(webkit, { ...devices['iPhone 12 landscape'], viewport: { width: 844, height: 390 } }, 'phone landscape (webkit)');
+} catch (err) {
+  if (!/Executable doesn't exist|browserType\.launch/.test(String(err.message))) throw err;
+  console.warn('WebKit not installed; running the phone-landscape check in Chromium.');
+  const { defaultBrowserType, ...rest } = devices['iPhone 12 landscape'];
+  await runViewport(chromium, { ...rest, viewport: { width: 844, height: 390 } }, 'phone landscape (chromium)');
+}
 console.log('Continue button is fully visible at the end of the comic on desktop and phone.');

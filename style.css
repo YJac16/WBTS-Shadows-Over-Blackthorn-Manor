@@ -1335,6 +1335,8 @@ body.ending-active .play-again-button {
     min-height: 48px;
     cursor: pointer;
     border-radius: 2px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -1639,7 +1641,7 @@ body {
     cursor: pointer;
 }
 
-/* Vertical comic cutscenes */
+/* Landscape comic cutscenes: one continuous strip, scrolls left to right */
 body.comic-active {
     overflow: hidden;
 }
@@ -1682,42 +1684,66 @@ body.comic-active {
     top: 0;
     left: 0;
     right: 0;
-    height: 2px;
-    background: rgba(255, 255, 255, 0.06);
-    z-index: 2;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    z-index: 4;
 }
 
 .comic-overlay__progress-bar {
     height: 100%;
     width: 100%;
     transform: scaleX(0);
-    transform-origin: left center;
-    background: rgba(201, 168, 106, 0.7);
+    transform-origin: left center; /* fills left to right as the reader moves down the strip */
+    background: rgba(201, 168, 106, 0.8);
+    transition: transform 0.25s ease;
 }
 
 .comic-overlay__toolbar {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top, 0px));
-    right: 12px;
-    z-index: 3;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    z-index: 5;
+    display: flex;
+    gap: 8px;
 }
 
 .comic-overlay__skip,
+.comic-overlay__auto,
 .comic-overlay__continue {
     text-align: center;
-    min-width: 7.5rem;
+    min-width: 5.5rem;
+    min-height: 40px;
+    padding: 0 0.9rem;
     background: rgba(10, 10, 12, 0.88);
+}
+
+.comic-overlay__auto {
+    color: #b9ad8d;
+    border-style: dashed;
+}
+
+.comic-overlay__auto.is-on {
+    border-style: solid;
+    border-color: rgba(201, 168, 106, 0.95);
+    background: rgba(60, 46, 18, 0.92);
+    color: #fff0c2;
+    box-shadow: 0 0 10px rgba(201, 168, 106, 0.45);
 }
 
 .comic-overlay__scroller {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
     overflow-x: hidden;
+    overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    overflow-anchor: none;
+    scrollbar-width: none;
     outline: none;
+    touch-action: pan-y;
+}
+
+.comic-overlay__scroller::-webkit-scrollbar {
+    display: none;
 }
 
 .comic-overlay--loading .comic-overlay__column,
@@ -1725,31 +1751,71 @@ body.comic-active {
     visibility: hidden;
 }
 
+/* Webtoon: a vertical stack of panels, each the full width of the screen */
 .comic-overlay__column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
-    margin: 0 auto;
-    background: #050507;
-    font-size: 0;
-    line-height: 0;
+}
+
+.comic-overlay__scroller.is-dragging {
+    cursor: grabbing;
+    user-select: none;
 }
 
 .comic-overlay__slice {
     display: block;
+    flex: 0 0 auto;
     width: 100%;
+    max-width: 1600px;
     height: auto;
     margin: 0;
     padding: 0;
     border: 0;
-    vertical-align: top;
+    background: #050507;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
+.comic-overlay__paused {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    padding: 4px 14px;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e9d9b4;
+    background: rgba(8, 8, 10, 0.82);
+    border: 1px solid rgba(201, 168, 106, 0.4);
+    pointer-events: none;
+}
+
+.comic-overlay__paused[hidden] {
+    display: none;
+}
+
+/* Continue floats bottom-right once the last page is reached */
 .comic-overlay__end {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 6;
     display: flex;
-    justify-content: center;
-    width: 100%;
-    margin: 0 auto;
-    padding: 1.5rem 1rem calc(2rem + env(safe-area-inset-bottom, 0px));
-    background: #050507;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+
+.comic-overlay__end > * {
+    pointer-events: auto;
+}
+
+.comic-overlay__continue {
+    min-width: 8rem;
+    border-color: rgba(201, 168, 106, 0.85);
 }
 
 .comic-overlay__continue.is-pending {
@@ -1757,27 +1823,13 @@ body.comic-active {
     pointer-events: none;
 }
 
-@media (min-width: 768px) {
-    .comic-overlay__column,
-    .comic-overlay__end {
-        max-width: 640px;
-    }
-
-    .comic-overlay__column {
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
-    }
-}
-
-@media (min-width: 1100px) {
-    .comic-overlay__column,
-    .comic-overlay__end {
-        max-width: 720px;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .comic-overlay--enter,
     .comic-overlay--visible {
+        transition: none;
+    }
+
+    .comic-overlay__progress-bar {
         transition: none;
     }
 }
@@ -2211,3 +2263,112 @@ body.result-panel-locked #scene-scroll {
         text-align: center;
     }
 }
+
+/* Accusation: real gaps between the suspect / weapon buttons so they are easy to tap */
+.accuse-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.accuse-options > h3,
+.accuse-options > p {
+    flex: 0 0 100%;
+}
+
+.accuse-options > .choice-button {
+    margin: 0;
+}
+
+/* Ending text: cue while more text is below the fold */
+.ending-more-cue {
+    display: none;
+}
+
+#scene-narrative.ending-scene .ending-more-cue {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    flex: 0 0 auto;
+    align-self: center;
+    margin-top: 0.4rem;
+    padding: 0.25rem 0.9rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    color: #e9d9b4;
+    background: rgba(8, 8, 10, 0.92);
+    border: 1px solid rgba(201, 168, 106, 0.45);
+    border-radius: 999px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+#scene-narrative.ending-scene.has-more-below .ending-more-cue {
+    opacity: 1;
+}
+
+#scene-narrative.ending-scene.has-more-below {
+    box-shadow: inset 0 -22px 16px -14px rgba(201, 168, 106, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #scene-narrative.ending-scene .ending-more-cue { transition: none; }
+}
+
+/* Deduction: suspect board in the journal */
+.suspect-board { margin-bottom: 0.75rem; }
+.board-title { margin: 0.6rem 0 0.35rem; font-size: 0.95rem; letter-spacing: 0.06em; color: var(--text-soft); }
+.board-row { padding: 0.45rem 0.6rem; margin-bottom: 0.4rem; border: 1px solid var(--border-subtle); border-radius: 2px; background: rgba(20, 20, 20, 0.5); }
+.board-row.case-ready { border-color: rgba(201, 168, 106, 0.7); }
+.board-name { font-weight: 600; margin-bottom: 0.2rem; }
+.board-badge { margin-left: 0.4rem; padding: 0 0.4rem; font-size: 0.7rem; font-weight: 400; letter-spacing: 0.05em; color: #e9d9b4; border: 1px solid rgba(201, 168, 106, 0.7); border-radius: 999px; }
+.board-kind { font-size: 0.82rem; margin-top: 0.15rem; }
+.board-label { color: var(--text-muted); }
+.board-count { color: #e9d9b4; margin-left: 0.3rem; }
+.board-kind ul { margin: 0.15rem 0 0.2rem 1.1rem; padding: 0; }
+.board-kind li.cleared, .profile-section li.cleared { opacity: 0.6; text-decoration: line-through; }
+.board-kind li.cleared em, .profile-section li.cleared em { text-decoration: none; display: inline-block; }
+.result-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 0.6rem; }
+.result-choice { text-align: left; }
+
+/* Manor map (quick travel) */
+.map-note { margin: 0.2rem 0 0.7rem; font-size: 0.85rem; color: var(--text-muted); }
+.manor-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.map-room { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 0.35rem 0.4rem; text-align: center; font: inherit; color: #efe4c6; background: rgba(20, 20, 20, 0.7); border: 1px solid rgba(201, 168, 106, 0.55); border-radius: 2px; cursor: pointer; }
+.map-room:hover:not(:disabled), .map-room:focus-visible { background: rgba(60, 48, 22, 0.9); border-color: #c9a86a; }
+.map-room--here { border-color: #e9d9b4; box-shadow: inset 0 0 0 1px rgba(233, 217, 180, 0.5); cursor: default; }
+.map-room--unknown { opacity: 0.4; border-style: dashed; cursor: default; }
+.map-room__name { font-size: 0.9rem; font-weight: 600; }
+.map-room__tag { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: #e9d9b4; }
+.map-room__tally { font-size: 0.72rem; color: var(--text-muted); }
+
+/* The "Scroll for more" cue never sits on top of readable text: the text ends above it, and the
+   strip it floats over fades out while there is more below. */
+#scene-narrative.ending-scene .ending-text {
+    padding-bottom: 2.8rem;
+}
+#scene-narrative.ending-scene.has-more-below {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.8rem), transparent calc(100% - 1.6rem));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 2.8rem), transparent calc(100% - 1.6rem));
+}
+
+/* Accusation: "scroll for more" pill */
+.accuse-more-cue {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--ls-hud-h, 48px) + 14px);
+    transform: translateX(-50%);
+    z-index: 40;
+    padding: 0.25rem 0.9rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    color: #e9d9b4;
+    background: rgba(8, 8, 10, 0.94);
+    border: 1px solid rgba(201, 168, 106, 0.55);
+    border-radius: 999px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+.accuse-more-cue.is-visible { opacity: 1; }

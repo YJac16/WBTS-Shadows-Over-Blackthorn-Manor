@@ -61,6 +61,15 @@ export const CLUE_TEMPLATES = {
         requiredForSolution: ['gardener_blunt']
     },
 
+    staff_cuts_memo: {
+        id: 'staff_cuts_memo',
+        title: 'Staff Cuts Memo',
+        baseText: 'A memo in Charles\'s hand lists household staff to be let go at the new year. The gardener\'s name is at the top.',
+        supports: ['thomas'],
+        contradicts: ['eleanor', 'victor', 'doctor', 'lydia'],
+        requiredForSolution: ['gardener_blunt']
+    },
+
     emotional_neglect: {
         id: 'emotional_neglect',
         title: 'Years of Neglect',

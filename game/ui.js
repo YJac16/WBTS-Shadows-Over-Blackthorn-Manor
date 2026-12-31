@@ -8,7 +8,10 @@
 import { gameState, isWeaponConsistentWithAutopsy } from './state.js';
 import { getEnding, suspects } from './scenes.js';
 import { getCluesSupporting, getCluesContradicting } from './clues.js';
-import { getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
+import { getConfrontableClues, getSuspectBoard } from './deduction.js';
+import { buildMapModel } from './map.js';
+import { QUICK_TRAVEL_COST } from './logic.js';
+import { getRoomBackgrounds, getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
 
 // UI State
 let currentPanel = null;
@@ -38,6 +41,18 @@ function getEleanorPortraitPath() {
  * Initialize UI
  */
 export function initUI() {
+    document.addEventListener('open-map', () => showMobilePanel('map'));
+    // rotating between portrait and landscape swaps between the 4:3 picture and the panorama
+    document.addEventListener('layout-mode-change', () => {
+        const stageImage = document.getElementById('room-stage-image');
+        if (!stageImage || !gameState.activeScenario) return;
+        const list = getRoomBackgrounds(gameState.currentLocation || 'grandHall', document.body.classList.contains('ls'));
+        if (list[0] && !stageImage.src.endsWith(list[0].split('/').slice(-1)[0])) {
+            let next = 1;
+            stageImage.onerror = () => { if (next < list.length) stageImage.src = list[next++]; };
+            stageImage.src = list[0];
+        }
+    });
     // Desktop settings and panel triggers (including bottom menu items)
     document.querySelectorAll('[data-panel]').forEach(button => {
         button.addEventListener('click', (e) => {
@@ -185,7 +200,8 @@ export function renderScene(sceneData) {
     const description = sceneData?.description
         || 'You stand in the grand hall of Blackthorn Manor. The storm rages outside, and you know there is no escape until morning. Charles Blackthorn lies dead in his study. Someone in this house is the killer.';
     const roomId = gameState.currentLocation || 'grandHall';
-    const roomImage = getImagePath(`room_${roomId}`);
+    const backgrounds = getRoomBackgrounds(roomId, document.body.classList.contains('ls'));
+    const roomImage = backgrounds[0] || null;
 
     if (narrative) {
         narrative.classList.remove('staging', 'ending-scene');
@@ -199,6 +215,11 @@ export function renderScene(sceneData) {
         if (roomImage) {
             roomStage.classList.remove('is-hidden');
             roomStage.setAttribute('aria-hidden', 'false');
+            // try each candidate in turn (webp, jpg, then the older registry picture)
+            let next = 1;
+            stageImage.onerror = () => {
+                if (next < backgrounds.length) stageImage.src = backgrounds[next++];
+            };
             stageImage.src = roomImage;
             stageImage.alt = locationName;
             stageName.textContent = locationName;
@@ -337,8 +358,44 @@ export function updateJournal() {
  * Update journal content element
  * @param {HTMLElement} container - Container element
  */
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+/**
+ * Per-suspect leads: what you have found that points at each person, motive and opportunity.
+ * Deliberately shows no targets and no verdict. Every suspect you have met is listed in the same
+ * order, and cleared items are struck through, so the board never says who did it.
+ */
+function suspectBoardHTML() {
+    const rows = Object.values(suspects).map((suspect) => {
+        const board = getSuspectBoard(suspect.id);
+        const met = gameState.knownCharacters[suspect.id]?.unlocked;
+        const hasItems = board.motive.items.length + board.opportunity.items.length > 0;
+        if (!hasItems && !met) return '';
+        const list = (kind, label) => {
+            const b = board[kind];
+            const items = b.items.map((i) => `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`).join('');
+            const n = b.count;
+            return `<div class="board-kind"><span class="board-label">${label}</span> <span class="board-count">${n === 0 ? 'no leads yet' : n === 1 ? '1 lead' : `${n} leads`}</span>${items ? `<ul>${items}</ul>` : ''}</div>`;
+        };
+        return `<div class="board-row" data-board-suspect="${suspect.id}">
+            <div class="board-name">${escapeHtml(suspect.name)}</div>
+            ${list('motive', 'Motive')}${list('opportunity', 'Opportunity')}
+        </div>`;
+    }).filter(Boolean).join('');
+    if (!rows) return '';
+    return `<div class="suspect-board"><h3 class="board-title">Suspects</h3>${rows}</div><h3 class="board-title">Clues</h3>`;
+}
+
 function updateJournalContent(container) {
     container.innerHTML = '';
+    const boardHTML = suspectBoardHTML();
+    if (boardHTML) {
+        const boardWrap = document.createElement('div');
+        boardWrap.innerHTML = boardHTML;
+        while (boardWrap.firstChild) container.appendChild(boardWrap.firstChild);
+    }
     
     if (gameState.journalEntries.length === 0) {
         container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No clues discovered yet.</p>';
@@ -392,6 +449,9 @@ function showMobilePanel(panelName, suspectId = null) {
         case 'settings':
             renderSettingsPanel(panelContent);
             break;
+        case 'map':
+            renderMapPanel(panelContent);
+            break;
     }
 }
 
@@ -404,6 +464,46 @@ function hideMobilePanel() {
     if (panelOverlay) {
         panelOverlay.classList.add('hidden');
     }
+}
+
+/**
+ * Manor floor plan: tap a visited room to travel there for a flat cost.
+ */
+function renderMapPanel(container) {
+    container.innerHTML = '<h2>Manor Map</h2>';
+    const note = document.createElement('p');
+    note.className = 'map-note';
+    note.textContent = `Tap a room you have already visited to go straight there (${QUICK_TRAVEL_COST} time, however far).`;
+    container.appendChild(note);
+
+    const grid = document.createElement('div');
+    grid.className = 'manor-map';
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Manor floor plan');
+    buildMapModel(gameState).forEach((room) => {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `map-room map-room--${room.status}`;
+        cell.dataset.roomId = room.id;
+        cell.style.gridColumn = `${room.col} / span ${room.colSpan}`;
+        cell.style.gridRow = String(room.row);
+        const name = room.status === 'unknown' ? 'Unexplored' : room.name;
+        const tally = room.status === 'unknown' ? '' : `<span class="map-room__tally">${room.tally.done}/${room.tally.total} searched</span>`;
+        const tag = room.status === 'here' ? '<span class="map-room__tag">You are here</span>' : '';
+        cell.innerHTML = `<span class="map-room__name">${escapeHtml(name)}</span>${tag}${tally}`;
+        if (room.status !== 'visited') {
+            cell.disabled = true;
+            cell.setAttribute('aria-disabled', 'true');
+        } else {
+            cell.setAttribute('aria-label', `Travel to ${room.name} (${QUICK_TRAVEL_COST} time)`);
+            cell.addEventListener('click', () => {
+                hideMobilePanel();
+                document.dispatchEvent(new CustomEvent('map-travel', { detail: { roomId: room.id } }));
+            });
+        }
+        grid.appendChild(cell);
+    });
+    container.appendChild(grid);
 }
 
 /**
@@ -473,20 +573,16 @@ function updateProfilesSidebar() {
             profileHTML += '</ul></div>';
         }
         
-        if (profile.motives && profile.motives.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Motive</h4><ul>';
-            profile.motives.forEach(motive => {
-                profileHTML += `<li>${motive}</li>`;
+        {
+            const board = getSuspectBoard(suspect.id);
+            [['motive', 'Motive'], ['opportunity', 'Opportunity']].forEach(([kind, label]) => {
+                if (board[kind].items.length === 0) return;
+                profileHTML += `<div class="profile-section"><h4>${label} (${board[kind].count} ${board[kind].count === 1 ? 'lead' : 'leads'})</h4><ul>`;
+                board[kind].items.forEach((i) => {
+                    profileHTML += `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`;
+                });
+                profileHTML += '</ul></div>';
             });
-            profileHTML += '</ul></div>';
-        }
-        
-        if (profile.opportunities && profile.opportunities.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Opportunity</h4><ul>';
-            profile.opportunities.forEach(opp => {
-                profileHTML += `<li>${opp}</li>`;
-            });
-            profileHTML += '</ul></div>';
         }
         
         if (profile.suspicious && profile.suspicious.length > 0) {
@@ -584,20 +680,16 @@ function renderProfilesPanel(container, suspectId = null) {
             profileHTML += '</ul></div>';
         }
         
-        if (profile.motives && profile.motives.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Motive</h4><ul>';
-            profile.motives.forEach(motive => {
-                profileHTML += `<li>${motive}</li>`;
+        {
+            const board = getSuspectBoard(suspect.id);
+            [['motive', 'Motive'], ['opportunity', 'Opportunity']].forEach(([kind, label]) => {
+                if (board[kind].items.length === 0) return;
+                profileHTML += `<div class="profile-section"><h4>${label} (${Math.min(board[kind].count, board[kind].needed)}/${board[kind].needed})</h4><ul>`;
+                board[kind].items.forEach((i) => {
+                    profileHTML += `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`;
+                });
+                profileHTML += '</ul></div>';
             });
-            profileHTML += '</ul></div>';
-        }
-        
-        if (profile.opportunities && profile.opportunities.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Opportunity</h4><ul>';
-            profile.opportunities.forEach(opp => {
-                profileHTML += `<li>${opp}</li>`;
-            });
-            profileHTML += '</ul></div>';
         }
         
         if (profile.suspicious && profile.suspicious.length > 0) {
@@ -758,6 +850,9 @@ function setBackgroundInert(on) {
                     inert: sib.hasAttribute('inert'),
                     ariaHidden: sib.getAttribute('aria-hidden')
                 });
+                if (sib.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur(); // aria-hidden must not land on a focused element
+                }
                 sib.setAttribute('inert', '');
                 sib.setAttribute('aria-hidden', 'true');
             }
@@ -901,7 +996,7 @@ function resetPanelScroll() {
  * @param {Array<{heading?: string, text: string, italic?: boolean}>} opts.sections
  * @param {string} opts.continueText
  */
-export function showResultPanel({ kind = 'examination', image = null, alt = '', heading = '', sections = [], continueText = 'Continue' } = {}) {
+export function showResultPanel({ kind = 'examination', image = null, alt = '', heading = '', sections = [], continueText = 'Continue', extraActions = [], choices = [] } = {}) {
     const overlay = document.getElementById('modal-overlay');
     const content = document.getElementById('modal-content');
     const text = document.getElementById('modal-text');
@@ -999,7 +1094,29 @@ export function showResultPanel({ kind = 'examination', image = null, alt = '', 
         }
     }
 
+    if (choices.length > 0) {
+        const list = document.createElement('div');
+        list.className = 'result-choices';
+        choices.forEach((c) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'choice-button result-choice';
+            b.textContent = c.label;
+            b.addEventListener('click', c.onClick);
+            list.appendChild(b);
+        });
+        text.appendChild(list);
+    }
+
     actions.replaceChildren();
+    extraActions.forEach((a) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-button result-extra';
+        b.textContent = a.label;
+        b.addEventListener('click', a.onClick);
+        actions.appendChild(b);
+    });
     const continueButton = document.createElement('button');
     continueButton.type = 'button';
     continueButton.className = 'choice-button result-continue';
@@ -1051,8 +1168,10 @@ export function showModal(text, actions = []) {
 
 function findChoiceButton(actionId, actionType) {
     if (!actionId) return null;
-    return Array.from(document.querySelectorAll('#choices-container .choice-button')).find(btn =>
-        btn.dataset.actionId === actionId && (!actionType || btn.dataset.actionType === actionType)) || null;
+    const matches = Array.from(document.querySelectorAll('#choices-container .choice-button, #hotspot-layer .hotspot, #room-nav .choice-button')).filter(btn =>
+        btn.dataset.actionId === actionId && (!actionType || btn.dataset.actionType === actionType));
+    // Prefer one that is actually shown (a hotspot-covered choice button is hidden in landscape)
+    return matches.find(btn => btn.offsetParent !== null) || matches[0] || null;
 }
 
 /**
@@ -1085,11 +1204,11 @@ export function hideModal() {
     if (replaced) {
         target = document.querySelector('.play-again-button') || document.getElementById('title-begin-btn');
     } else {
-        if (resultPanel.opener && resultPanel.opener.isConnected && resultPanel.opener.closest('#choices-container')) {
+        if (resultPanel.opener && resultPanel.opener.isConnected && resultPanel.opener.closest('#choices-container, #hotspot-layer, #room-nav')) {
             target = resultPanel.opener;
         }
         if (!target) target = findChoiceButton(resultPanel.openerActionId, resultPanel.openerActionType);
-        if (!target) target = document.querySelector('#choices-container .choice-button');
+        if (!target) target = document.querySelector('#choices-container .choice-button:not(.is-hotspot-covered), #room-nav .choice-button');
     }
     target?.focus({ preventScroll: true });
 
@@ -1100,11 +1219,61 @@ export function hideModal() {
 }
 
 /**
+ * Ending text is stored with **bold** markers; show them as bold, wording untouched.
+ */
+function formatEndingText(text) {
+    return String(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+/**
+ * Show a cue while the ending text has more below the fold.
+ */
+let endingCueResizeBound = false;
+function bindEndingMoreCue(narrative) {
+    const update = () => {
+        const more = narrative.scrollHeight - narrative.clientHeight - narrative.scrollTop > 4;
+        narrative.classList.toggle('has-more-below', more);
+    };
+    narrative.onscroll = update;
+    // the layout can settle after a resize or rotation: re-measure whenever the box or its text changes size
+    if (typeof ResizeObserver !== 'undefined') {
+        if (narrative._endingCueObserver) narrative._endingCueObserver.disconnect();
+        narrative._endingCueObserver = new ResizeObserver(update);
+        narrative._endingCueObserver.observe(narrative);
+        const body = narrative.querySelector('.ending-text');
+        if (body) narrative._endingCueObserver.observe(body);
+    }
+    narrative.querySelectorAll('img').forEach((img) => img.addEventListener('load', update));
+    if (!endingCueResizeBound) {
+        endingCueResizeBound = true;
+        window.addEventListener('resize', () => {
+            const el = document.querySelector('#scene-narrative.ending-scene');
+            if (el && typeof el.onscroll === 'function') el.onscroll();
+        });
+    }
+    requestAnimationFrame(update);
+    setTimeout(update, 300);
+}
+
+/**
  * Render ending
  * @param {string} endingId - ID of the ending
  */
 export function renderEnding(endingId) {
-    const ending = getEnding(endingId);
+    let ending = getEnding(endingId);
+    if (endingId === 'timeout' && gameState.endingCause === 'suspicion') {
+        // same ending slot (and comic) as running out of time, but the message says what happened
+        ending = {
+            title: 'Too Many Questions',
+            text: `You have pried into every corner of Blackthorn Manor, and someone has noticed. A step sounds behind you in the dark hallway, too soft to be the storm.
+
+You turn too late. The killer will not let you carry the truth out of this house.
+
+The storm rages on, and Blackthorn Manor keeps its secrets.
+
+**GAME OVER: Noticed**`
+        };
+    }
     if (!ending) {
         return;
     }
@@ -1135,8 +1304,11 @@ export function renderEnding(endingId) {
         narrative.innerHTML = `
             ${endingImage ? `<img src="${endingImage}" alt="${ending.title}" class="ending-image" />` : ''}
             <h2>${ending.title}</h2>
-            <div class="ending-text" style="white-space: pre-line; line-height: 1.8;">${ending.text}</div>
+            <div class="ending-text" style="white-space: pre-line; line-height: 1.8;">${formatEndingText(ending.text)}</div>
+            <div class="ending-more-cue" aria-hidden="true">Scroll for more \u2193</div>
         `;
+        narrative.scrollTop = 0;
+        bindEndingMoreCue(narrative);
     }
     
     if (choicesContainer) {
@@ -1184,6 +1356,7 @@ export function renderAccusationInterface(accusationData, onAccuse) {
     
     // Create suspect selection
     const suspectSection = document.createElement('div');
+    suspectSection.className = 'accuse-options';
     suspectSection.innerHTML = '<h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Who is the murderer?</h3>';
     
     accusationData.suspects.forEach(suspect => {
@@ -1207,6 +1380,7 @@ export function renderAccusationInterface(accusationData, onAccuse) {
     
     // Create weapon selection
     const weaponSection = document.createElement('div');
+    weaponSection.className = 'accuse-options';
     weaponSection.innerHTML = '<h3 style="margin: 1.5rem 0 1rem 0; font-size: 1.1rem;">What was the murder weapon?</h3>';
     
     if (accusationData.weapons.length === 0) {
@@ -1314,6 +1488,17 @@ function checkAccusationReady(onAccuse) {
  * Show examination result
  * @param {object} result - Result from examineObject()
  */
+/** Journal sections for clues found by this search (shown in the dialog as well as the Journal). */
+function newClueSections(result) {
+    const out = [];
+    const clue = result.clue;
+    if (clue && result.clueIsNew && clue.id !== 'body_examination') {
+        out.push({ heading: `Journal: ${clue.title}`, text: clue.text });
+    }
+    (result.extraClues || []).forEach((c) => out.push({ heading: `Journal: ${c.title}`, text: c.text }));
+    return out;
+}
+
 export function showExaminationResult(result) {
     if (!result) return;
     if (result.error) {
@@ -1362,6 +1547,7 @@ export function showExaminationResult(result) {
         if (result.description && result.description !== result.foundWeapon.description) {
             sections.push({ text: result.description });
         }
+        sections.push(...newClueSections(result));
         showResultPanel({
             kind: 'examination',
             image: getImagePath(imageKey) || null,
@@ -1378,15 +1564,16 @@ export function showExaminationResult(result) {
             image: getImagePath('object_portrait') || null,
             alt: 'Family Portrait',
             heading: name,
-            sections: [{ text: result.description }]
+            sections: [{ text: result.description }, ...newClueSections(result)]
         });
         return;
     }
 
+    const sections = [{ text: result.description }, ...newClueSections(result)];
     showResultPanel({
         kind: 'examination',
         heading: name,
-        sections: [{ text: result.description }]
+        sections
     });
 }
 
@@ -1394,7 +1581,7 @@ export function showExaminationResult(result) {
  * Show interrogation result with character image
  * @param {object} result - Result from interrogateSuspect()
  */
-export function showInterrogationResult(result) {
+export function showInterrogationResult(result, handlers = {}) {
     if (!result) {
         return;
     }
@@ -1410,12 +1597,54 @@ export function showInterrogationResult(result) {
         portraitImage = getImagePath(`portrait_${suspectId}`);
     }
 
+    const sections = [{ text: `"${dialogue.text}"` }];
+    (result.newEvidence || []).forEach((e) => sections.push({ heading: `Journal: ${e.title}`, text: e.text }));
+    presentConversation({ suspect, portraitImage, sections, handlers });
+}
+
+function presentConversation({ suspect, portraitImage, sections, handlers }) {
+    const clues = getConfrontableClues();
+    const extraActions = [];
+    if (handlers.onConfront && clues.length > 0) {
+        extraActions.push({ label: 'Confront with evidence', onClick: () => presentConfrontPicker({ suspect, portraitImage, handlers }) });
+    }
     showResultPanel({
         kind: 'conversation',
         image: portraitImage || null,
         alt: suspect.name || '',
         heading: suspect.name || '',
-        sections: [{ text: `"${dialogue.text}"` }]
+        sections,
+        extraActions
+    });
+}
+
+/** Open the confront picker straight from the room (free: no time, no suspicion). */
+export function showConfrontPicker(suspectId, handlers) {
+    const suspect = suspects[suspectId];
+    if (!suspect) return;
+    const portraitImage = suspectId === 'eleanor' ? getEleanorPortraitPath() : getImagePath(`portrait_${suspectId}`);
+    presentConfrontPicker({ suspect, portraitImage, handlers });
+}
+
+function presentConfrontPicker({ suspect, portraitImage, handlers }) {
+    const clues = getConfrontableClues();
+    showResultPanel({
+        kind: 'conversation',
+        image: portraitImage || null,
+        alt: suspect.name || '',
+        heading: `Confront ${suspect.name || ''}`,
+        sections: [{ text: 'Present a clue from your journal that contradicts what they have said. Evidence that does not fit gets a warning the first time; pushing it again raises suspicion.' }],
+        choices: clues.map((c) => ({
+            label: c.title,
+            onClick: () => {
+                const outcome = handlers.onConfront(suspect.id, c.id);
+                if (!outcome) return;
+                const sections = [{ text: outcome.reply }];
+                outcome.newClues.forEach((n) => sections.push({ heading: `Journal: ${n.title}`, text: n.text }));
+                presentConversation({ suspect, portraitImage, sections, handlers });
+            }
+        })),
+        extraActions: [{ label: 'Back', onClick: () => presentConversation({ suspect, portraitImage, sections: [{ text: 'You hold your tongue for now.' }], handlers }) }]
     });
 }
 
