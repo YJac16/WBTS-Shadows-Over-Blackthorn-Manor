@@ -461,6 +461,14 @@ async function playthrough(page, input, vp) {
         }
         return out;
     });
+    const fit = await page.evaluate(() => {
+        const sc = document.getElementById('scene-scroll');
+        const ch = document.getElementById('choices-container');
+        return { sx: sc.scrollWidth - sc.clientWidth, cx: ch.scrollWidth - ch.clientWidth, doc: document.documentElement.scrollWidth - innerWidth,
+            nested: getComputedStyle(ch).overflowY !== 'visible' };
+    });
+    assert.ok(fit.sx <= 0 && fit.cx <= 0 && fit.doc <= 0, `accusation must not scroll horizontally: ${JSON.stringify(fit)}`);
+    assert.ok(!fit.nested, 'accusation has a single scroller (no nested scrollbar)');
     assert.ok(gaps.length >= 3 && gaps.every((g) => g >= 8), `accusation buttons need a gap of at least 8px, got ${gaps.map((g) => Math.round(g))}`);
     const suspectBtn = page.locator(`[data-suspect-id="${scenario.culprit}"]`);
     await suspectBtn.scrollIntoViewIfNeeded();
@@ -542,6 +550,14 @@ for (const vp of VIEWPORTS) {
         assert.equal(hint, vp.touch ? 'swipe to look' : 'drag to look', 'hint matches the input type');
         await testPan(page, input, vp);
         await testHotspotTap(page, input, vp);
+        {
+            // hint follows the pointer actually used
+            const other = vp.touch ? 'mouse' : 'touch';
+            await page.evaluate((t) => document.dispatchEvent(new PointerEvent('pointerdown', { pointerType: t, bubbles: true })), other);
+            assert.equal(await page.locator('#swipe-hint').textContent(), other === 'mouse' ? 'drag to look' : 'swipe to look');
+            await page.evaluate((t) => document.dispatchEvent(new PointerEvent('pointerdown', { pointerType: t, bubbles: true })), vp.touch ? 'touch' : 'mouse');
+            assert.equal(await page.locator('#swipe-hint').textContent(), vp.touch ? 'swipe to look' : 'drag to look');
+        }
         await testRotateRoundTrip(page, input, vp);
         await ctx.close();
 

@@ -51,12 +51,26 @@ function applyMode() {
     updateHintText();
 }
 
-/** "drag" with a mouse, "swipe" with a finger. */
-function updateHintText() {
+/** "drag" with a mouse, "swipe" with a finger. Follows the pointer actually used. */
+function setHintFor(pointerType) {
     const hint = document.getElementById('swipe-hint');
     if (!hint) return;
+    hint.textContent = pointerType === 'mouse' ? 'drag to look' : 'swipe to look';
+}
+
+function updateHintText() {
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    hint.textContent = coarse ? 'swipe to look' : 'drag to look';
+    setHintFor(coarse ? 'touch' : 'mouse');
+}
+
+function bindHintListeners() {
+    // The pointer type of the latest real input wins (touch laptop, tablet + mouse, devtools switch)
+    document.addEventListener('pointerdown', (e) => setHintFor(e.pointerType), true);
+    document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') setHintFor('mouse'); }, { capture: true, passive: true });
+    const coarseMq = window.matchMedia('(pointer: coarse)');
+    const onMq = () => updateHintText();
+    if (coarseMq.addEventListener) coarseMq.addEventListener('change', onMq);
+    else if (coarseMq.addListener) coarseMq.addListener(onMq);
 }
 
 /** Put room buttons back in the normal choices list (legacy layout). */
@@ -107,6 +121,7 @@ export function initLandscape() {
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);
     applyMode();
+    bindHintListeners();
 
     const dismiss = document.getElementById('rotate-dismiss');
     if (dismiss) {

@@ -140,6 +140,10 @@ function setBackgroundInert(inert) {
     [app, bar].forEach((el) => {
         if (!el) return;
         if (inert) {
+            // Move focus out first: aria-hidden is not allowed on an element that holds focus
+            if (el.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
             el.setAttribute('inert', '');
             el.setAttribute('aria-hidden', 'true');
         } else {

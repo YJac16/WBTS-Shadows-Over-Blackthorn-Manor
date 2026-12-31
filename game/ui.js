@@ -758,6 +758,9 @@ function setBackgroundInert(on) {
                     inert: sib.hasAttribute('inert'),
                     ariaHidden: sib.getAttribute('aria-hidden')
                 });
+                if (sib.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur(); // aria-hidden must not land on a focused element
+                }
                 sib.setAttribute('inert', '');
                 sib.setAttribute('aria-hidden', 'true');
             }

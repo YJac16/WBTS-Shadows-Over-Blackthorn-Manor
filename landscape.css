@@ -793,3 +793,79 @@ body.ls.ending-active #scene-narrative.ending-scene .ending-more-cue {
     grid-column: 1 / -1;
     justify-self: center;
 }
+
+/* Accusation: one scroller (the panel), no nested scrollbars, nothing wider than the screen */
+body.ls.accusation-active:not(.ending-active) #scene-scroll {
+    overflow-x: hidden;
+    padding-bottom: calc(var(--ls-hud-h) + 24px);
+    box-sizing: border-box;
+}
+
+body.ls.accusation-active:not(.ending-active) #scene-narrative,
+body.ls.accusation-active:not(.ending-active) #choices-container {
+    overflow: visible;
+    max-height: none;
+    height: auto;
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.ls.accusation-active:not(.ending-active) #choices-container .accuse-options .choice-button {
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+body.ls.accusation-active:not(.ending-active) #choices-container p {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+body.ls.accusation-active:not(.ending-active) #final-accusation-btn {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Title screen: scroll from the top (never clip the heading under the header) and tighten on short screens */
+body.ls #title-screen {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding-top: calc(var(--ls-bar-h) + 10px);
+    padding-bottom: 12px;
+    box-sizing: border-box;
+}
+
+body.ls #title-screen .title-screen-inner {
+    margin: auto;
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+    body.ls #title-screen .title-screen-inner {
+        gap: 0.4rem;
+    }
+
+    body.ls #title-screen .title-series {
+        font-size: 1.15rem;
+        line-height: 1.15;
+        letter-spacing: 0.1em;
+    }
+
+    body.ls #title-screen .title-premise,
+    body.ls #title-screen .title-episode,
+    body.ls #title-screen p {
+        font-size: 0.82rem;
+        line-height: 1.4;
+        margin: 0;
+    }
+
+    body.ls #title-screen .title-btn {
+        min-height: 40px;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+    }
+}
