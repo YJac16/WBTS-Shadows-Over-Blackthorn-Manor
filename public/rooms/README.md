@@ -214,3 +214,26 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 - `go_corridor` ("Return to Corridor"): 640,130,910,770 tap 775,470
 - `examine_vanity` ("Examine the vanity"): 1690,300,2160,880 tap 1920,560
 - `examine_letter` ("Read the letter"): 1455,400,1605,510 tap 1528,500
+
+## Victor's Room
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `marcusRoom.jpg` — source JPEG
+- `marcusRoom.webp` — high-quality WebP copy of the same image
+- `marcusRoom-hotspots.json` — hotspot boxes and tap points
+
+The current Victor's Room view still loads `public/victors room.jpg` through `room_marcusRoom` in `game/media.js`. Leave that older file in place. Point the landscape Victor's Room view at `rooms/marcusRoom.jpg` or `rooms/marcusRoom.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Victor's Room hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_corridor` ("Return to Corridor"): 330,145,575,790 tap 450,480
+- `examine_papers` ("Examine the business papers"): 2205,623,2589,716 tap 2371,684
+- `examine_briefcase` ("Search the briefcase"): 2218,517,2403,663 tap 2334,583
