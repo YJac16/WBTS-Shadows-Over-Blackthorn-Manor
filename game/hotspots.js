@@ -169,7 +169,7 @@ export const ROOM_FIGURES = {
     medicalRoom: { x: 48, y: 85, h: 50, anchorY: 0.95 },
     garden:      { x: 50, y: 85, h: 50, anchorY: 0.95 },
     gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },
-    eleanorRoom: { x: 50, y: 85, h: 50, anchorY: 0.95 },
+    eleanorRoom: { x: 38, y: 85, h: 50, anchorY: 0.95 }, // left of the pillow, inside the floor zone
     marcusRoom:  { x: 60, y: 90, h: 26, anchorY: 0.88 }
 };
 const FIGURE_SPACING = 12; // percent of image width between people sharing a room

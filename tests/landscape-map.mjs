@@ -104,7 +104,7 @@ async function reach(room, withPerson) {
             const b = r.getBoundingClientRect();
             return { id: r.closest('.hotspot').dataset.actionId, cx: b.left - w.left + b.width / 2 /* world px */, cy: b.top + b.height / 2, r: Math.min(b.width / 2, 22), ry: Math.min(b.height / 2, 22) }; // big painted boxes: judge by their centre
         });
-        const examine = document.querySelectorAll('#hotspot-layer .hotspot--examine').length;
+        const examine = document.querySelectorAll('#hotspot-layer .hotspot--examine, #hotspot-layer .hotspot--door').length; // doors count: the corridor art lists only doors
         const clear = (cxScreen, cy, r, ry) => {
             const e = ry > 40 ? ry - 40 : ry; // big highlight boxes may tuck their rim under the panel
             const hit = (box) => box && cxScreen + r > box.left && cxScreen - r < box.right && cy + e > box.top && cy - e < box.bottom;
