@@ -62,12 +62,18 @@ async function comicState(page) {
   });
 }
 
+// Landscape art lives in comics/landscape/<folder>/NN.webp (see public/comics/landscape-comics.json),
+// so identify a comic by the first panel the manifest lists for it.
+import fs from 'node:fs';
+const LANDSCAPE = JSON.parse(fs.readFileSync(new URL('../public/comics/landscape-comics.json', import.meta.url), 'utf8'));
+const firstPanel = (id) => `/${LANDSCAPE[id][0]}`;
+
 async function waitForComic(page, comicId) {
-  await page.waitForFunction((id) => {
+  await page.waitForFunction((wanted) => {
     const overlay = document.getElementById('comic-overlay');
     const first = document.querySelector('#comic-column img');
-    return overlay && !overlay.hidden && first?.getAttribute('src')?.includes(`/comics/${id}/`);
-  }, comicId, { timeout: 10000 });
+    return overlay && !overlay.hidden && first?.getAttribute('src')?.includes(wanted);
+  }, firstPanel(comicId), { timeout: 10000 });
 }
 
 async function scrollComicToEnd(page) {
@@ -199,7 +205,7 @@ async function runViewport(browserType, contextOptions, label) {
   await waitForComic(page, 'cs-10');
   state = await comicState(page);
   assert.equal(state.scrollLeft, 0, `${label}: ending comic opened at scrollLeft ${state.scrollLeft}, expected 0`);
-  assert.match(state.firstSrc, /\/comics\/cs-10\/01\.webp/);
+  assert.ok(state.firstSrc.includes(firstPanel('cs-10')), `expected cs-10 first panel, got ${state.firstSrc}`);
 
   await scrollComicToEnd(page);
   await continueComic(page);

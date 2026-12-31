@@ -5,13 +5,15 @@
  * Mouse: drag, wheel, arrow keys or the Prev/Next buttons. Optional auto-scroll
  * (Auto button); a tap on the strip pauses/resumes it. Skip always works.
  *
- * Art source, per comic, from comics/<id>/meta.json:
+ * Art source, in order of preference:
+ *   1. comics/landscape-comics.json (manifest): { "cs-01": ["comics/landscape/01-Opening/01.webp", ...] }
+ *      ordered 1920x1080 panels, laid side by side. Used whenever the comic has an entry.
+ *   2. comics/<id>/meta.json:
  *   - "landscape": { "strip": "strip.webp", "width": 7680, "height": 1080 }
  *         one wide strip image, scaled to the screen height
  *   - "landscape": { "panels": ["p01.webp", "p02.webp", ...] }      (16:9 each)
  *         or entries as { "file": "p01.webp", "width": 1920, "height": 1080 }
- *   - no "landscape" key: PLACEHOLDER. The current portrait slices are laid side by
- *         side at screen height until the redrawn wide art lands.
+ *   3. Fallback: the old portrait slices from meta.json, laid side by side at screen height.
  *
  * Loads one comic at a time, after the triggering moment.
  * Failures resolve quietly so the game can continue.
@@ -25,24 +27,29 @@ const AUTO_SPEED_PX_S = 70;     // auto-scroll speed in CSS px per second
 const AUTO_RESUME_MS = 1400;    // auto-scroll waits this long after the reader touches the strip
 const TAP_SLOP_PX = 10;         // same drag-vs-tap threshold as the room pan
 const DEFAULT_PANEL = { width: 1920, height: 1080 };
+const LANDSCAPE_MANIFEST_PATH = 'comics/landscape-comics.json';
 
 /**
  * Turn a comic's meta into the list of images for the strip.
  * @returns {{ file:string, width:number, height:number }[]}
  */
-export function resolveStripImages(meta) {
+export function resolveStripImages(meta, comicId, manifest) {
+    const listed = manifest && comicId && Array.isArray(manifest[comicId]) ? manifest[comicId] : null;
+    if (listed && listed.length) {
+        return listed.map((path) => ({ path, ...DEFAULT_PANEL }));
+    }
     const land = meta && meta.landscape;
     if (land && typeof land.strip === 'string') {
-        return [{ file: land.strip, width: land.width || 0, height: land.height || 0 }];
+        return [{ path: comicSlicePath(comicId, land.strip), width: land.width || 0, height: land.height || 0 }];
     }
     if (land && Array.isArray(land.panels) && land.panels.length) {
         return land.panels.map((panel) => (typeof panel === 'string'
-            ? { file: panel, ...DEFAULT_PANEL }
-            : { file: panel.file, width: panel.width || DEFAULT_PANEL.width, height: panel.height || DEFAULT_PANEL.height }));
+            ? { path: comicSlicePath(comicId, panel), ...DEFAULT_PANEL }
+            : { path: comicSlicePath(comicId, panel.file), width: panel.width || DEFAULT_PANEL.width, height: panel.height || DEFAULT_PANEL.height }));
     }
     // Placeholder: current art, side by side
     return (meta?.slices || []).map((slice) => ({
-        file: slice.file,
+        path: comicSlicePath(comicId, slice.file),
         width: slice.width || meta.width || 1080,
         height: slice.height
     }));
@@ -67,6 +74,19 @@ async function fetchJson(url) {
         throw new Error(`Comic meta ${response.status}`);
     }
     return response.json();
+}
+
+let manifestPromise = null;
+
+/** Landscape panel manifest. Resolves to {} if it is missing or broken (fallback art is used). */
+function loadLandscapeManifest() {
+    if (!manifestPromise) {
+        manifestPromise = fetchJson(assetUrl(LANDSCAPE_MANIFEST_PATH)).catch((error) => {
+            console.warn('Landscape comic manifest unavailable; using fallback slices.', error);
+            return {};
+        });
+    }
+    return manifestPromise;
 }
 
 function loadImage(url) {
@@ -218,15 +238,30 @@ async function playComicInternal(comicId, options = {}) {
 
     showComicCover();
 
-    let meta;
+    let meta = null;
     let images;
     try {
-        meta = await fetchJson(assetUrl(comicMetaPath(comicId)));
-        images = resolveStripImages(meta);
-        if (!images.length) {
-            throw new Error('Comic meta missing art');
+        const manifest = await loadLandscapeManifest();
+        const hasPanels = Array.isArray(manifest[comicId]) && manifest[comicId].length > 0;
+        try {
+            meta = await fetchJson(assetUrl(comicMetaPath(comicId)));
+        } catch (metaError) {
+            if (!hasPanels) throw metaError; // meta only supplies the transcript when panels exist
         }
-        const first = await loadImage(assetUrl(comicSlicePath(comicId, images[0].file)));
+        images = resolveStripImages(meta, comicId, manifest);
+        if (!images.length) {
+            throw new Error('Comic has no art');
+        }
+        let first;
+        try {
+            first = await loadImage(assetUrl(images[0].path));
+        } catch (imageError) {
+            if (!hasPanels || !meta?.slices?.length) throw imageError;
+            // Landscape panels failed to load: fall back to the old slices
+            console.warn('Landscape panels failed; using fallback slices.', imageError);
+            images = resolveStripImages(meta, comicId, null);
+            first = await loadImage(assetUrl(images[0].path));
+        }
         if (!images[0].width || !images[0].height) {
             images[0].width = first.naturalWidth;
             images[0].height = first.naturalHeight;
@@ -254,15 +289,15 @@ async function playComicInternal(comicId, options = {}) {
         img.decoding = 'async';
         img.draggable = false;
         if (index === 0) {
-            img.src = assetUrl(comicSlicePath(comicId, image.file));
+            img.src = assetUrl(image.path);
         } else {
-            img.dataset.src = assetUrl(comicSlicePath(comicId, image.file));
+            img.dataset.src = assetUrl(image.path);
         }
         column.appendChild(img);
         return img;
     });
 
-    if (Array.isArray(meta.lines) && meta.lines.length) {
+    if (Array.isArray(meta?.lines) && meta.lines.length) {
         const list = document.createElement('ol');
         meta.lines.forEach((line) => {
             const item = document.createElement('li');
