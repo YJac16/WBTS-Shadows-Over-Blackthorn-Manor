@@ -16,7 +16,7 @@
  *                                            that character's figure (see ROOM_FIGURES).
  *   anchorY: 0..1                            optional vertical framing for the pan
  */
-import { getImagePath } from './media.js';
+import { getImagePath, assetUrl } from './media.js';
 
 export const ROOM_HOTSPOTS = {
     grandHall: {
@@ -37,18 +37,18 @@ export const ROOM_HOTSPOTS = {
  */
 export const ROOM_FIGURES = {
     grandHall:   { x: 60, y: 76, h: 22, anchorY: 0.70 },
-    study:       { x: 58, y: 92, h: 24, anchorY: 0.88 },
-    kitchen:     { x: 50, y: 94, h: 22, anchorY: 0.90 },
-    corridor:    { x: 55, y: 90, h: 22, anchorY: 0.85 },
-    servants:    { x: 52, y: 90, h: 21, anchorY: 0.85 },
-    medicalRoom: { x: 62, y: 95, h: 22, anchorY: 0.90 },
-    garden:      { x: 64, y: 95, h: 22, anchorY: 0.90 },
-    gardenShed:  { x: 64, y: 95, h: 22, anchorY: 0.90 },
-    eleanorRoom: { x: 55, y: 90, h: 22, anchorY: 0.85 },
-    marcusRoom:  { x: 55, y: 92, h: 22, anchorY: 0.88 }
+    study:       { x: 60, y: 90, h: 24, anchorY: 0.88 },
+    kitchen:     { x: 60, y: 90, h: 22, anchorY: 0.90 },
+    corridor:    { x: 60, y: 90, h: 22, anchorY: 0.85 },
+    servants:    { x: 60, y: 90, h: 21, anchorY: 0.85 },
+    medicalRoom: { x: 60, y: 90, h: 22, anchorY: 0.90 },
+    garden:      { x: 60, y: 90, h: 22, anchorY: 0.90 },
+    gardenShed:  { x: 60, y: 90, h: 22, anchorY: 0.90 },
+    eleanorRoom: { x: 60, y: 90, h: 22, anchorY: 0.85 },
+    marcusRoom:  { x: 60, y: 90, h: 22, anchorY: 0.88 }
 };
 const FIGURE_SPACING = 12; // percent of image width between people sharing a room
-const DEFAULT_FIGURE = { x: 58, y: 90, h: 22, anchorY: 0.85 };
+const DEFAULT_FIGURE = { x: 60, y: 90, h: 22, anchorY: 0.85 };
 
 /**
  * Character art, reusing the portraits already shipped with the game (media.js ids).
@@ -63,6 +63,16 @@ export const CHARACTER_ART = {
     doctor:  { imageId: 'portrait_doctor',  name: 'Dr. Adrian Whitlock', crop: { x: 0.13, y: 0.08, w: 0.55, h: 0.92 } },
     lydia:   { imageId: 'portrait_lydia',   name: 'Lydia Crane',        crop: { x: 0.25, y: 0.08, w: 0.58, h: 0.92 } }
 };
+
+/**
+ * Figure art is looked up per character at  characters/<id>-figure.png  (transparent PNG, feet at
+ * the bottom edge). To swap in the art team's full-body art, just replace that file. If it is
+ * missing, the cropped portrait above is used, then a labelled silhouette.
+ * The current files are background-removed cut-outs of the existing portraits (waist-up).
+ */
+export function figureArtPath(suspectId) {
+    return assetUrl(`/characters/${suspectId}-figure.png`);
+}
 const SOURCE_ASPECT = 2304 / 1728;
 
 export function figureSlot(roomId, index) {
@@ -117,8 +127,8 @@ export function resolveHotspots(roomId, actions) {
         const slot = figureSlot(roomId, i);
         out.push({
             action,
-            x: slot.x,
-            y: slot.y - slot.h * 0.42,
+            x: slot.x + 6,
+            y: slot.y - slot.h * 0.86,
             kind: 'talk',
             figure: { suspectId: action.target, x: slot.x, y: slot.y, h: slot.h }
         });
@@ -133,41 +143,70 @@ export function resolveHotspots(roomId, actions) {
  */
 function buildFigure({ suspectId, x, y, h }) {
     const art = CHARACTER_ART[suspectId];
+    const label = art ? art.name : suspectId;
     const el = document.createElement('div');
     el.className = 'figure';
     el.dataset.suspectId = suspectId;
+    el.dataset.art = 'loading';
     el.style.left = `${x}%`;
     el.style.top = `${y}%`;
     el.style.height = `${h}%`;
 
     const name = document.createElement('span');
     name.className = 'figure__name';
-    name.textContent = art ? art.name : suspectId;
+    name.textContent = label;
+
+    const done = (kind) => {
+        el.dataset.art = kind;
+        el.dispatchEvent(new CustomEvent('figure-ready', { bubbles: true }));
+    };
 
     const toPlaceholder = () => {
         el.classList.add('figure--placeholder');
         el.style.backgroundImage = '';
         el.style.aspectRatio = '0.5';
-        el.dataset.art = 'missing';
-        name.textContent = `${art ? art.name : suspectId} (art missing)`;
+        name.textContent = `${label} (art missing)`;
+        done('missing');
     };
 
-    const src = art ? getImagePath(art.imageId) : null;
-    if (!art || !src) {
-        toPlaceholder();
-    } else {
+    const toPortrait = () => {
+        const src = art ? getImagePath(art.imageId) : null;
+        if (!src) { toPlaceholder(); return; }
         const { crop } = art;
-        el.dataset.art = 'portrait';
+        el.classList.add('figure--portrait');
         el.style.aspectRatio = String((crop.w * SOURCE_ASPECT) / crop.h);
         el.style.backgroundImage = `url("${src}")`;
         el.style.backgroundSize = `${100 / crop.w}% ${100 / crop.h}%`;
         el.style.backgroundPosition = `${crop.w >= 1 ? 0 : (crop.x / (1 - crop.w)) * 100}% ${crop.h >= 1 ? 0 : (crop.y / (1 - crop.h)) * 100}%`;
         const probe = new Image();
+        probe.onload = () => done('portrait');
         probe.onerror = toPlaceholder;
         probe.src = src;
-    }
-    el.appendChild(name); // only shown on placeholders; portrait figures are named by their talk hotspot label
+    };
+
+    // 1) transparent figure art  2) cropped portrait  3) labelled silhouette
+    const img = new Image();
+    img.className = 'figure__img';
+    img.alt = '';
+    img.draggable = false;
+    img.onload = () => { el.classList.add('figure--cutout'); el.prepend(img); done('cutout'); };
+    img.onerror = toPortrait;
+    img.src = figureArtPath(suspectId);
+
+    el.appendChild(name);
     return el;
+}
+
+/**
+ * Put the talk bubble beside the figure's head (just off its right shoulder), measured from the
+ * real figure size so it works for any art.
+ */
+function placeBesideHead(layer, figureEl, button, figure) {
+    const lw = layer.clientWidth;
+    if (!lw || !figureEl.offsetWidth) return;
+    const halfW = (figureEl.offsetWidth / lw) * 100 / 2;
+    button.style.left = `${figure.x + halfW - 0.5}%`;
+    button.style.top = `${figure.y - figure.h * 0.86}%`;
 }
 
 /**
@@ -207,7 +246,10 @@ export function renderHotspots(layer, roomId, actions, onAction) {
         button.appendChild(label);
 
         button.addEventListener('click', () => onAction(action, button));
-        if (figureEl) figureEl.addEventListener('click', () => button.click()); // tapping the person talks to them
+        if (figureEl) {
+            figureEl.addEventListener('click', () => button.click()); // tapping the person talks to them
+            figureEl.addEventListener('figure-ready', () => placeBesideHead(layer, figureEl, button, figure), { once: true });
+        }
         layer.appendChild(button);
         covered.add(action.id);
     });
@@ -223,7 +265,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
 export function figureAnchor(roomId, actions) {
     const fig = ROOM_FIGURES[roomId] || DEFAULT_FIGURE;
     if (!Array.isArray(actions) || !actions.some((a) => a.type === 'interrogate')) return null;
-    const FEET_CLEARANCE_PX = 64; // bottom HUD + breathing room
+    const FEET_CLEARANCE_PX = 86; // bottom HUD + the name plate under the feet
     return (worldH, vh) => {
         const range = worldH - vh;
         if (range <= 0) return 0;

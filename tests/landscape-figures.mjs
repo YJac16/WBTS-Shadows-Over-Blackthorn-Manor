@@ -10,7 +10,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:4173/play/blackthorn/';
 const SAVE = 'wbts_blackthorn_save_v1';
 const IDS = ['eleanor', 'victor', 'thomas', 'doctor', 'lydia'];
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+const ctx = await browser.newContext({ viewport: { width: Number(process.env.VW || 844), height: Number(process.env.VH || 390) }, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
 
 await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -39,8 +39,15 @@ const figures = () => page.evaluate(() => [...document.querySelectorAll('#hotspo
     const hs = document.querySelector(`#hotspot-layer .hotspot--talk[data-action-id="talk_${f.dataset.suspectId}"]`);
     const h = hs && hs.querySelector('.hotspot__ring').getBoundingClientRect();
     return { id: f.dataset.suspectId, art: f.dataset.art, w: r.width, h: r.height, left: r.left, top: r.top,
-        onFigure: !!h && h.left + h.width / 2 >= r.left && h.left + h.width / 2 <= r.right && h.top + h.height / 2 >= r.top && h.top + h.height / 2 <= r.bottom };
+        // the bubble sits beside the head: within the figure's width (+ its own size) and in the top half
+        onFigure: !!h && h.left + h.width / 2 >= r.left - 8 && h.left + h.width / 2 <= r.right + h.width && h.top + h.height / 2 >= r.top - 4 && h.top + h.height / 2 <= r.top + r.height * 0.5,
+        rects: { fig: r.toJSON(), ring: h && h.toJSON(), name: f.querySelector('.figure__name').getBoundingClientRect().toJSON() } };
 }));
+const clearOf = (a, b) => !(a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+const clearance = () => page.evaluate(() => {
+    const box = (sel) => { const e = document.querySelector(sel); if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return r.width ? r.toJSON() : null; };
+    return { panel: box('#scene-scroll'), nav: box('#room-nav'), bar: box('.mobile-bottom-bar'), vw: innerWidth, vh: innerHeight };
+});
 
 const ROOMS = ['grandHall', 'study', 'kitchen', 'corridor', 'servants', 'medicalRoom', 'garden', 'gardenShed', 'eleanorRoom', 'marcusRoom'];
 
@@ -55,7 +62,17 @@ for (const room of ROOMS) {
         const f = await figures();
         assert.equal(f.length, 1, `${room}/${id}: exactly one figure (got ${f.map((x) => x.id)})`);
         assert.equal(f[0].id, id);
-        assert.equal(f[0].art, 'portrait', `${id} uses the existing portrait art`);
+        assert.equal(f[0].art, 'cutout', `${id} uses its characters/${id}-figure.png art`);
+        {
+            const c = await clearance();
+            const { fig, ring, name } = f[0].rects;
+            for (const [what, r] of [['figure', fig], ['bubble', ring], ['name', name]]) {
+                assert.ok(r.left >= 0 && r.right <= c.vw && r.top >= 34 && r.bottom <= c.vh, `${room}/${id}: ${what} is on screen (${JSON.stringify(r)})`);
+                if (c.panel) assert.ok(clearOf(r, c.panel), `${room}/${id}: ${what} is clear of the story panel`);
+                if (c.nav) assert.ok(clearOf(r, c.nav), `${room}/${id}: ${what} is clear of the room buttons`);
+                if (c.bar) assert.ok(r.bottom <= c.bar.top + 1, `${room}/${id}: ${what} is above the bottom bar`);
+            }
+        }
         assert.ok(f[0].h >= 60 && f[0].w >= 25, `${room}/${id}: figure has a sensible size (${Math.round(f[0].w)}x${Math.round(f[0].h)})`);
         assert.ok(f[0].onFigure, `${room}/${id}: talk hotspot is on the figure`);
         if (room !== 'grandHall' && id !== 'eleanor') break; // full matrix only for the Grand Hall; one per other room
@@ -94,7 +111,14 @@ const after = await page.evaluate(() => document.getElementById('time-value').te
 assert.equal(Number(after), Number(before) - 1, 'talking costs the usual 1 time unit');
 console.log('  tapping a figure talks to them (same action, same cost)');
 
-// missing art => labelled placeholder
+// figure PNG missing => falls back to the cropped portrait
+await page.route(/characters\/lydia-figure\.png/, (r) => r.abort());
+await setLocations('servants', { eleanor: 'study', victor: 'kitchen', thomas: 'garden', doctor: 'medicalRoom', lydia: 'servants' });
+await page.waitForTimeout(600);
+assert.equal((await figures())[0].art, 'portrait', 'portrait fallback when the figure PNG is missing');
+console.log('  figure PNG missing falls back to the cropped portrait');
+
+// both missing => labelled placeholder
 await page.route(/Lydia(%20| )Crane\.jpg/, (r) => r.abort());
 await setLocations('servants', { eleanor: 'study', victor: 'kitchen', thomas: 'garden', doctor: 'medicalRoom', lydia: 'servants' });
 await page.waitForTimeout(600);
