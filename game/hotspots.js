@@ -11,26 +11,66 @@
  *
  * Config shape, per room id:
  *   objects: [{ actionId, x, y }]            examine hotspots, matched by action id
- *   talkSlots: [{ x, y }, ...]               speech-bubble spots. Present characters
- *                                            (talk actions that currently exist in
- *                                            this room) fill the slots in order. A
- *                                            talk hotspot is NEVER drawn for a
- *                                            character who isn't there.
+ *   (talk hotspots)                          drawn ONLY for characters who are in the room
+ *                                            right now (the existing talk actions), each on
+ *                                            that character's figure (see ROOM_FIGURES).
  *   anchorY: 0..1                            optional vertical framing for the pan
  */
+import { getImagePath } from './media.js';
+
 export const ROOM_HOTSPOTS = {
     grandHall: {
         anchorY: 0.62,
         objects: [
             { actionId: 'examine_portrait', x: 26, y: 52 }
         ],
-        talkSlots: [
-            { x: 50, y: 58 },
-            { x: 68, y: 60 },
-            { x: 36, y: 62 }
-        ]
+        talkSlots: []
     }
 };
+
+/**
+ * Where a character FIGURE stands in each room (percent of the room image, feet position),
+ * its height as a share of the image height, and the pan framing that keeps it in view.
+ * Presentation only: who is in a room is decided by the game (gameState.characterLocations,
+ * surfaced as the room's existing "Talk to ..." actions). Extra people in the same room
+ * are spaced out sideways from the first slot.
+ */
+export const ROOM_FIGURES = {
+    grandHall:   { x: 60, y: 76, h: 22, anchorY: 0.70 },
+    study:       { x: 58, y: 92, h: 24, anchorY: 0.88 },
+    kitchen:     { x: 50, y: 94, h: 22, anchorY: 0.90 },
+    corridor:    { x: 55, y: 90, h: 22, anchorY: 0.85 },
+    servants:    { x: 52, y: 90, h: 21, anchorY: 0.85 },
+    medicalRoom: { x: 62, y: 95, h: 22, anchorY: 0.90 },
+    garden:      { x: 64, y: 95, h: 22, anchorY: 0.90 },
+    gardenShed:  { x: 64, y: 95, h: 22, anchorY: 0.90 },
+    eleanorRoom: { x: 55, y: 90, h: 22, anchorY: 0.85 },
+    marcusRoom:  { x: 55, y: 92, h: 22, anchorY: 0.88 }
+};
+const FIGURE_SPACING = 12; // percent of image width between people sharing a room
+const DEFAULT_FIGURE = { x: 58, y: 90, h: 22, anchorY: 0.85 };
+
+/**
+ * Character art, reusing the portraits already shipped with the game (media.js ids).
+ * The portraits have their backgrounds baked in (no cut-outs exist yet), so each figure is
+ * a crop of the person with a soft feathered edge. crop = fractions of the source image.
+ * `cutout` is reserved: when the art team supplies transparent PNGs, set it and it wins.
+ */
+export const CHARACTER_ART = {
+    eleanor: { imageId: 'portrait_eleanor', name: 'Eleanor Blackthorn', crop: { x: 0.26, y: 0.03, w: 0.46, h: 0.97 } },
+    victor:  { imageId: 'portrait_victor',  name: 'Victor Hale',        crop: { x: 0.14, y: 0.03, w: 0.60, h: 0.97 } },
+    thomas:  { imageId: 'portrait_thomas',  name: 'Thomas Reed',        crop: { x: 0.06, y: 0.06, w: 0.56, h: 0.94 } },
+    doctor:  { imageId: 'portrait_doctor',  name: 'Dr. Adrian Whitlock', crop: { x: 0.13, y: 0.08, w: 0.55, h: 0.92 } },
+    lydia:   { imageId: 'portrait_lydia',   name: 'Lydia Crane',        crop: { x: 0.25, y: 0.08, w: 0.58, h: 0.92 } }
+};
+const SOURCE_ASPECT = 2304 / 1728;
+
+export function figureSlot(roomId, index) {
+    const base = ROOM_FIGURES[roomId] || DEFAULT_FIGURE;
+    const dir = index % 2 === 0 ? 1 : -1;
+    const step = Math.ceil(index / 2) * FIGURE_SPACING * dir;
+    return { x: base.x + step, y: base.y, h: base.h, anchorY: base.anchorY };
+}
 
 /**
  * Short room-button labels for the right-edge column (matches the approved design).
@@ -53,7 +93,8 @@ export function shortNavLabel(action) {
 }
 
 export function roomConfig(roomId) {
-    return ROOM_HOTSPOTS[roomId] || null;
+    // Rooms with only figures (no object hotspots) still get an empty config so talk hotspots resolve.
+    return ROOM_HOTSPOTS[roomId] || (ROOM_FIGURES[roomId] ? { objects: [], talkSlots: [] } : null);
 }
 
 /**
@@ -70,12 +111,63 @@ export function resolveHotspots(roomId, actions) {
         if (action) out.push({ action, x: spot.x, y: spot.y, kind: 'examine' });
     });
 
-    const talkers = actions.filter((a) => a.type === 'interrogate');
-    (cfg.talkSlots || []).forEach((slot, i) => {
-        if (talkers[i]) out.push({ action: talkers[i], x: slot.x, y: slot.y, kind: 'talk' });
+    // One figure per person who is actually here (an existing "Talk to ..." action), and the
+    // talk hotspot sits on that figure's chest. Nobody present means nothing is drawn.
+    actions.filter((a) => a.type === 'interrogate').forEach((action, i) => {
+        const slot = figureSlot(roomId, i);
+        out.push({
+            action,
+            x: slot.x,
+            y: slot.y - slot.h * 0.42,
+            kind: 'talk',
+            figure: { suspectId: action.target, x: slot.x, y: slot.y, h: slot.h }
+        });
     });
 
     return out;
+}
+
+/**
+ * A person standing in the room. Uses the character's existing portrait art (cropped, feathered);
+ * if the art is missing or fails to load, a labelled silhouette placeholder is shown instead.
+ */
+function buildFigure({ suspectId, x, y, h }) {
+    const art = CHARACTER_ART[suspectId];
+    const el = document.createElement('div');
+    el.className = 'figure';
+    el.dataset.suspectId = suspectId;
+    el.style.left = `${x}%`;
+    el.style.top = `${y}%`;
+    el.style.height = `${h}%`;
+
+    const name = document.createElement('span');
+    name.className = 'figure__name';
+    name.textContent = art ? art.name : suspectId;
+
+    const toPlaceholder = () => {
+        el.classList.add('figure--placeholder');
+        el.style.backgroundImage = '';
+        el.style.aspectRatio = '0.5';
+        el.dataset.art = 'missing';
+        name.textContent = `${art ? art.name : suspectId} (art missing)`;
+    };
+
+    const src = art ? getImagePath(art.imageId) : null;
+    if (!art || !src) {
+        toPlaceholder();
+    } else {
+        const { crop } = art;
+        el.dataset.art = 'portrait';
+        el.style.aspectRatio = String((crop.w * SOURCE_ASPECT) / crop.h);
+        el.style.backgroundImage = `url("${src}")`;
+        el.style.backgroundSize = `${100 / crop.w}% ${100 / crop.h}%`;
+        el.style.backgroundPosition = `${crop.w >= 1 ? 0 : (crop.x / (1 - crop.w)) * 100}% ${crop.h >= 1 ? 0 : (crop.y / (1 - crop.h)) * 100}%`;
+        const probe = new Image();
+        probe.onerror = toPlaceholder;
+        probe.src = src;
+    }
+    el.appendChild(name); // only shown on placeholders; portrait figures are named by their talk hotspot label
+    return el;
 }
 
 /**
@@ -90,7 +182,9 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     layer.innerHTML = '';
     const covered = new Set();
 
-    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind }) => {
+    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure }) => {
+        const figureEl = figure ? buildFigure(figure) : null;
+        if (figureEl) layer.appendChild(figureEl);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = `hotspot hotspot--${kind}`;
@@ -113,9 +207,26 @@ export function renderHotspots(layer, roomId, actions, onAction) {
         button.appendChild(label);
 
         button.addEventListener('click', () => onAction(action, button));
+        if (figureEl) figureEl.addEventListener('click', () => button.click()); // tapping the person talks to them
         layer.appendChild(button);
         covered.add(action.id);
     });
 
     return covered;
+}
+
+/**
+ * Pan framing for a room that has people in it: keep the standing figures' feet a little above the
+ * bottom HUD so the whole person is on screen. Returns a (worldH, viewportH) => anchorY function,
+ * or null when there is nobody to frame (the room's normal framing is used).
+ */
+export function figureAnchor(roomId, actions) {
+    const fig = ROOM_FIGURES[roomId] || DEFAULT_FIGURE;
+    if (!Array.isArray(actions) || !actions.some((a) => a.type === 'interrogate')) return null;
+    const FEET_CLEARANCE_PX = 64; // bottom HUD + breathing room
+    return (worldH, vh) => {
+        const range = worldH - vh;
+        if (range <= 0) return 0;
+        return (((fig.y / 100) * worldH) - (vh - FEET_CLEARANCE_PX)) / range;
+    };
 }

@@ -73,7 +73,8 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         minX = Math.min(0, vw - worldW);
         world.style.width = `${worldW}px`;
         world.style.height = `${worldH}px`;
-        world.style.top = `${-Math.round((worldH - vh) * anchorY)}px`;
+        const ay = typeof anchorY === 'function' ? anchorY(worldH, vh) : anchorY;
+        world.style.top = `${-Math.round((worldH - vh) * Math.min(1, Math.max(0, ay)))}px`;
         x = keepPosition && minX !== 0 ? clamp(ratio * minX) : minX / 2;
         apply();
     }
@@ -86,7 +87,9 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     }
 
     function setAnchorY(next) {
-        if (typeof next === 'number') anchorY = Math.min(1, Math.max(0, next));
+        // a number (0 top .. 1 bottom) or a function (worldH, viewportH) => number
+        if (typeof next === 'function') anchorY = next;
+        else if (typeof next === 'number') anchorY = Math.min(1, Math.max(0, next));
     }
 
     function reset() {

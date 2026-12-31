@@ -11,7 +11,7 @@
  */
 
 import { createPan } from './pan.js';
-import { renderHotspots, roomConfig, shortNavLabel } from './hotspots.js';
+import { renderHotspots, roomConfig, figureAnchor, shortNavLabel } from './hotspots.js';
 
 const DEFAULT_ANCHOR_Y = 0.45;
 const ROTATE_DISMISS_KEY = 'wbts_rotate_dismissed';
@@ -147,11 +147,13 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
     const covered = renderHotspots(layerEl, roomId, actions, onAction);
 
     if (pan) {
-        if (roomId !== lastRoomId) {
+        const framing = figureAnchor(roomId, actions);
+        const key = `${roomId}|${framing ? 'people' : 'empty'}`;
+        if (key !== lastRoomId) {
             const cfg = roomConfig(roomId);
-            pan.setAnchorY(cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y);
+            pan.setAnchorY(framing || (cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y));
             pan.reset();
-            lastRoomId = roomId;
+            lastRoomId = key;
         }
     }
 
