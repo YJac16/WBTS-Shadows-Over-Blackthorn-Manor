@@ -303,7 +303,7 @@ export function stopAllAudio() {
 
 /**
  * Landscape room backgrounds. One slot per room: drop the art in public/rooms/ and list it here
- * (see public/rooms/README.md). A room without an entry keeps its registry image (room_<id> above).
+ * (see public/rooms/README.md). All ten rooms have panoramas; the registry image (room_<id> above) is the last fallback and the portrait layout's picture.
  * gardenShed has its own slot (the Garden keeps its older picture).
  */
 export const ROOM_ART = {
@@ -313,7 +313,7 @@ export const ROOM_ART = {
     servants: { webp: '/rooms/servants.webp', jpg: '/rooms/servants.jpg' },
     corridor: { webp: '/rooms/corridor.webp', jpg: '/rooms/corridor.jpg' },
     eleanorRoom: { webp: '/rooms/eleanorRoom.webp', jpg: '/rooms/eleanorRoom.jpg' },
-    marcusRoom: null,
+    marcusRoom: { webp: '/rooms/marcusRoom.webp', jpg: '/rooms/marcusRoom.jpg' },
     garden: { webp: '/rooms/garden.webp', jpg: '/rooms/garden.jpg' },
     gardenShed: { webp: '/rooms/gardenShed.webp', jpg: '/rooms/gardenShed.jpg' },
     medicalRoom: { webp: '/rooms/medicalRoom.webp', jpg: '/rooms/medicalRoom.jpg' }

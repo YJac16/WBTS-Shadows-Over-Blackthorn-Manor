@@ -18,33 +18,17 @@
  */
 import { getImagePath, assetUrl, ROOM_ART } from './media.js';
 
-/**
- * Standing spots for examine hotspots in every room. They sit in two clusters either side of the
- * place a character stands (x 60), inside the part of the picture the swipe pan can always bring
- * clear of the story panel and the room buttons, and low enough to be inside the default framing.
- * Placeholder positions for the greybox; the art step re-places them on the real objects.
- */
-const OBJECT_SLOTS = [
-    { x: 43, y: 70 },
-    { x: 49, y: 83 },
-    { x: 72, y: 71 },
-    { x: 73, y: 84 }
-];
-
-function spotsFor(actionIds) {
-    return actionIds.map((actionId, i) => ({ actionId, ...OBJECT_SLOTS[i] }));
-}
-
-const ROOM_FRAME_Y = 0.96;
-
-/** Layouts for rooms still using the older 4:3 picture. A room with a panorama in ROOM_ART uses ROOM_HOTSPOTS instead. */
-const LEGACY_HOTSPOTS = {
-    study: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_body', 'examine_desk', 'examine_books', 'examine_fireplace']), talkSlots: [] },
-    kitchen: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_kettle', 'examine_cabinet', 'examine_pantry']), talkSlots: [] }
-};
-
 /** Painted-panorama layouts, from the art team's hotspot JSON (boxes on 3072x1024, converted to percent). */
 const PANORAMA_HOTSPOTS = {
+    marcusRoom: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_corridor', x: 14.73, y: 45.65, w: 7.98, h: 62.99, label: "Return to Corridor", side: 'right' },
+            { actionId: 'examine_papers', x: 78.03, y: 65.38, w: 12.50, h: 9.08, label: "Examine the business papers", side: 'left' },
+            { actionId: 'examine_briefcase', x: 75.21, y: 57.62, w: 6.02, h: 14.26, label: "Search the briefcase", side: 'left' }
+        ],
+        talkSlots: []
+    },
     medicalRoom: {
         anchorY: 0.9,
         objects: [
@@ -131,11 +115,6 @@ export const ROOM_HOTSPOTS = {
         ],
         talkSlots: []
     },
-    servants: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_chest', 'examine_window', 'examine_servants_bed']), talkSlots: [] },
-    corridor: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_gallery', 'examine_side_table', 'examine_linen']), talkSlots: [] },
-    eleanorRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_vanity', 'examine_letter', 'examine_wardrobe']), talkSlots: [] },
-    marcusRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_papers', 'examine_briefcase', 'examine_trunk']), talkSlots: [] },
-    garden: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_flower_beds', 'examine_bench', 'examine_fountain']), talkSlots: [] },
     // Positions on the approved 3072x1024 Garden Shed panorama. Tools: x 750-1240 tap (990, 370);
     // door: x 2250-2620 tap (2400, 490). The door is also in the room buttons, so it stays reachable.
     gardenShed: {
@@ -148,8 +127,7 @@ export const ROOM_HOTSPOTS = {
             { actionId: 'go_garden', x: 78.13, y: 47.85, side: 'left' }
         ],
         talkSlots: []
-    },
-    medicalRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_medical_bag', 'examine_medical_supplies', 'examine_instruments', 'examine_cot']), talkSlots: [] }
+    }
 };
 
 /**
@@ -170,7 +148,7 @@ export const ROOM_FIGURES = {
     garden:      { x: 50, y: 85, h: 50, anchorY: 0.95 },
     gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },
     eleanorRoom: { x: 38, y: 85, h: 50, anchorY: 0.95 }, // left of the pillow, inside the floor zone
-    marcusRoom:  { x: 60, y: 90, h: 26, anchorY: 0.88 }
+    marcusRoom:  { x: 50, y: 85, h: 50, anchorY: 0.95 } // central floorboards, clear of the briefcase on the right
 };
 const FIGURE_SPACING = 12; // percent of image width between people sharing a room
 const DEFAULT_FIGURE = { x: 60, y: 90, h: 22, anchorY: 0.85 };
@@ -230,7 +208,7 @@ export function shortNavLabel(action) {
 export function roomConfig(roomId) {
     // Rooms with only figures (no object hotspots) still get an empty config so talk hotspots resolve.
     if (PANORAMA_HOTSPOTS[roomId] && ROOM_ART[roomId]) return PANORAMA_HOTSPOTS[roomId];
-    return ROOM_HOTSPOTS[roomId] || LEGACY_HOTSPOTS[roomId] || (ROOM_FIGURES[roomId] ? { objects: [], talkSlots: [] } : null);
+    return ROOM_HOTSPOTS[roomId] || (ROOM_FIGURES[roomId] ? { objects: [], talkSlots: [] } : null);
 }
 
 /**
@@ -361,15 +339,6 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     const covered = new Set();
 
     const spots = resolveHotspots(roomId, actions);
-    // The older 4:3 pictures are close-ups with no floor in them: lay a dark floor under the people
-    // so they stand on the floor rather than on a desk or a bench.
-    const floorFigure = !ROOM_ART[roomId] && spots.find((h) => h.figure);
-    if (floorFigure) {
-        const band = document.createElement('div');
-        band.className = 'floor-band';
-        band.style.top = `${floorFigure.figure.y - 17}%`; // a plain dark floor: these close-up pictures have none of their own
-        layer.appendChild(band);
-    }
     const hasFigures = spots.some((h) => h.kind === 'talk');
     spots.forEach(({ action, x, y, kind, figure, side, box, label: labelText }) => {
         const figureEl = figure ? buildFigure(figure) : null;

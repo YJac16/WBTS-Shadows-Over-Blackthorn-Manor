@@ -1,0 +1,70 @@
+{
+  "room": "marcusRoom",
+  "image": "rooms/marcusRoom.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "blackthorne-comics/source-check/game/scenes.js marcusRoom block",
+  "hotspots": [
+    {
+      "id": "go_corridor",
+      "label": "Return to Corridor",
+      "type": "exit",
+      "painted": "closed panelled oak door on the left wall, beside a lit candle sconce",
+      "box": [
+        330,
+        145,
+        575,
+        790
+      ],
+      "tap": [
+        450,
+        480
+      ]
+    },
+    {
+      "id": "examine_papers",
+      "object": "papers",
+      "label": "Examine the business papers",
+      "painted": "scattered business papers and stacked ledgers on the desk at the right, with a decanter, glass and candle",
+      "box": [
+        2205,
+        623,
+        2589,
+        716
+      ],
+      "tap": [
+        2371,
+        684
+      ]
+    },
+    {
+      "id": "examine_briefcase",
+      "object": "briefcase",
+      "label": "Search the briefcase",
+      "painted": "open leather briefcase on the desk, financial documents visible inside the lid",
+      "box": [
+        2218,
+        517,
+        2403,
+        663
+      ],
+      "tap": [
+        2334,
+        583
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "centre foreground is open floorboards. The bed and its foot stay left of x 1024; the desk stands right of x 2048. The zone is clear."
+  },
+  "notes": "Victor Hale's guest room: neat bed, storm window, fireplace, desk with papers, open briefcase, ledgers, decanter and candle. Desk is on the right wall, left of x 2780. Nothing important at x 2780-3072. No people, text or UI.",
+  "version": "v2"
+}

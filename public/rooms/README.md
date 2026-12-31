@@ -236,3 +236,31 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 `medicalRoom`, `corridor` and `eleanorRoom` use `<id>.webp/jpg` and `<id>-hotspots.json`, converted in
 `PANORAMA_HOTSPOTS` (game/hotspots.js). Figures stand on the central floor. In Eleanor's room the letter's tap
 target is pillow-sized (300x240 px of the 3072x1024 image, centred on 1528,500) because the hidden letter is small.
+
+## Victor's Room
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `marcusRoom.jpg` — source JPEG
+- `marcusRoom.webp` — high-quality WebP copy of the same image
+- `marcusRoom-hotspots.json` — hotspot boxes and tap points
+
+The current Victor's Room view still loads `public/victors room.jpg` through `room_marcusRoom` in `game/media.js`. Leave that older file in place. Point the landscape Victor's Room view at `rooms/marcusRoom.jpg` or `rooms/marcusRoom.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Victor's Room hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_corridor` ("Return to Corridor"): 330,145,575,790 tap 450,480
+- `examine_papers` ("Examine the business papers"): 2205,623,2589,716 tap 2371,684
+- `examine_briefcase` ("Search the briefcase"): 2218,517,2403,663 tap 2334,583
+
+## Victor's room (wired) — all ten rooms now have panoramas
+`marcusRoom` uses `marcusRoom.webp/jpg` and `marcusRoom-hotspots.json` (PANORAMA_HOTSPOTS). Figures stand on the central
+floorboards (x 50%), clear of the briefcase on the right. The old 4:3 pictures remain only as the last-resort
+background and for the portrait layout/title screen; the 4:3 hotspot layouts and the stopgap floor band were removed.
