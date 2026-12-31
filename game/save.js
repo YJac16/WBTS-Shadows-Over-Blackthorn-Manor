@@ -4,6 +4,8 @@
 
 import { gameState, applyLoadedState, resetGameState } from './state.js';
 import { getScenarioById } from './scenarios.js';
+import { migrateWeaponPlacements, ALL_WEAPONS } from './weapons.js';
+import { validateWeaponPlacements } from './validation.js';
 
 const SAVE_KEY = 'wbts_blackthorn_save_v1';
 
@@ -90,10 +92,55 @@ export function loadGame() {
             return false;
         }
 
+        // Migrate weapon placements on the parsed save before validation / applying.
+        const migrated = migrateWeaponPlacements({
+            weaponLocations: data.weaponLocations,
+            foundWeapons: data.foundWeapons || [],
+            examinedObjects: data.examinedObjects || []
+        }, data.activeScenarioId);
+
+        let next = data;
+        if (migrated.changed) {
+            next = {
+                ...data,
+                weaponLocations: migrated.weaponLocations,
+                foundWeapons: migrated.foundWeapons,
+                examinedObjects: migrated.examinedObjects
+            };
+            if (migrated.recoveredWeapons.length > 0) {
+                const clues = new Set(next.discoveredClues || []);
+                const journal = [...(next.journalEntries || [])];
+                for (const weaponId of migrated.recoveredWeapons) {
+                    const clueId = `weapon_${weaponId}`;
+                    if (clues.has(clueId)) continue;
+                    const w = ALL_WEAPONS[weaponId];
+                    clues.add(clueId);
+                    journal.push({
+                        id: clueId,
+                        title: `Weapon Found: ${w.name}`,
+                        text: `Found: ${w.name}. ${w.description}`,
+                        timestamp: (next.maxTime ?? 30) - (next.timeRemaining ?? 0)
+                    });
+                }
+                next = { ...next, discoveredClues: Array.from(clues), journalEntries: journal };
+            }
+        }
+
         applyLoadedState({
-            ...data,
+            ...next,
             activeScenario: scenario
         });
+
+        validateWeaponPlacements();
+
+        if (migrated.changed) {
+            try {
+                // Persist migrated data, keeping unknown saved fields and version 1
+                localStorage.setItem(SAVE_KEY, JSON.stringify({ ...next, version: next.version ?? 1 }));
+            } catch (err) {
+                console.warn('Could not persist migrated save:', err);
+            }
+        }
 
         return true;
     } catch (err) {

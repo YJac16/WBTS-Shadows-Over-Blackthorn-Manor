@@ -15,7 +15,10 @@ import {
     renderEnding,
     renderAccusationInterface,
     showExaminationResult,
-    showInterrogationResult
+    showInterrogationResult,
+    captureResultPanelOpener,
+    isResultPanelOpen,
+    hideModal
 } from './game/ui.js';
 import { loadGame, saveGame, startNewGame, clearSave, hasSave } from './game/save.js';
 import { unlockAndStartMysteryMusic, restartMysteryMusic, setGamePlaying, stopMysteryMusic, assetUrl, playSFX } from './game/media.js';
@@ -147,9 +150,16 @@ function showLoadingState() {
     }
 }
 
-function handleAction(action) {
+function handleAction(action, sourceButton = null) {
     if (gameState.gameOver || isComicOpen() || comicSequenceActive) {
         return;
+    }
+    // Background choices are inert while a result panel is open
+    if (isResultPanelOpen()) {
+        return;
+    }
+    if (action.type === 'examine' || action.type === 'interrogate') {
+        captureResultPanelOpener(sourceButton);
     }
     
     switch (action.type) {
@@ -225,6 +235,7 @@ function showTitleScreen() {
     const titleScreen = document.getElementById('title-screen');
     const continueBtn = document.getElementById('title-continue-btn');
 
+    hideModal();
     document.body.classList.add('title-active');
     document.body.classList.remove('ending-active');
 

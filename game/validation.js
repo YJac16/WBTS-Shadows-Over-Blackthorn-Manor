@@ -6,7 +6,7 @@
  */
 
 import { gameState } from './state.js';
-import { getAllWeapons } from './weapons.js';
+import { getAllWeapons, getExaminableSlots, isWeaponSlotAllowed } from './weapons.js';
 
 // Debug mode flag (development only)
 // NEVER set to true in production - scenario info must remain hidden
@@ -51,10 +51,45 @@ export function validateScenarioInitialization() {
         errors.push(error);
     }
     
+    errors.push(...validateWeaponPlacements());
+
     // Scenario info is NEVER logged to prevent exposure
     // Only log errors, never scenario details
     
     return errors.length === 0;
+}
+
+/**
+ * Non-destructive weapon placement validation:
+ * five known weapons, unique locations that are examinable objects, and no
+ * unfound weapon in a forbidden slot. A found weapon may stay in a legacy slot.
+ */
+export function validateWeaponPlacements() {
+    const errors = [];
+    const locations = gameState.weaponLocations || {};
+    const known = getAllWeapons().map(w => w.id);
+    const slots = getExaminableSlots();
+    const scenarioId = gameState.activeScenario?.id || null;
+    const found = gameState.foundWeapons || [];
+
+    for (const weaponId of Object.keys(locations)) {
+        if (!known.includes(weaponId)) {
+            errors.push(`VALIDATION ERROR: Unknown weapon ${weaponId} in weaponLocations.`);
+        }
+    }
+    const values = Object.values(locations);
+    if (new Set(values).size !== values.length) {
+        errors.push('VALIDATION ERROR: Two weapons share the same location.');
+    }
+    for (const [weaponId, slot] of Object.entries(locations)) {
+        if (!slots.includes(slot)) {
+            errors.push(`VALIDATION ERROR: Weapon ${weaponId} is in an invalid slot.`);
+        } else if (!isWeaponSlotAllowed(weaponId, slot, scenarioId) && !found.includes(weaponId)) {
+            errors.push(`VALIDATION ERROR: Unfound weapon ${weaponId} is in a forbidden slot.`);
+        }
+    }
+    errors.forEach(e => console.error(e));
+    return errors;
 }
 
 /**

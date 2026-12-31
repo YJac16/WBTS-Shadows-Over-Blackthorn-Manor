@@ -13,7 +13,7 @@ import { gameState, consumeTime, increaseSuspicion, addClue, canAccuse, makeAccu
 import { rooms, getObject, getSuspect, getWeapons, getAllWeapons, suspects } from './scenes.js';
 import { getClueById } from './clues.js';
 import { getBestDialogue, updateProfileFromDialogue } from './dialogue.js';
-import { isWeaponInObject, getWeapon } from './weapons.js';
+import { isWeaponInObject, getWeapon, migrateWeaponPlacements, isWeaponSlotAllowed, ALL_WEAPONS } from './weapons.js';
 import { isWeaponValidForScenario } from './validation.js';
 
 /**
@@ -76,13 +76,36 @@ export function examineObject(objectId) {
         autopsyText = gameState.activeScenario.autopsyText || null;
     }
     
+    // Safety net: if an unfound weapon sits in a forbidden slot (e.g. an old save
+    // that bypassed load-time migration), move it before awarding anything.
+    const scenarioId = gameState.activeScenario?.id || null;
+    const needsMigration = Object.keys(gameState.weaponLocations || {}).some(weaponId =>
+        !gameState.foundWeapons.includes(weaponId) &&
+        !isWeaponSlotAllowed(weaponId, gameState.weaponLocations[weaponId], scenarioId));
+    if (needsMigration) {
+        const migrated = migrateWeaponPlacements({
+            weaponLocations: gameState.weaponLocations,
+            foundWeapons: gameState.foundWeapons,
+            examinedObjects: Array.from(gameState.examinedObjects)
+        }, scenarioId);
+        gameState.weaponLocations = migrated.weaponLocations;
+        gameState.foundWeapons = migrated.foundWeapons;
+        gameState.examinedObjects = new Set(migrated.examinedObjects);
+        gameState.examinedObjects.add(objectId);
+        for (const weaponId of migrated.recoveredWeapons) {
+            const w = ALL_WEAPONS[weaponId];
+            if (w) addClue(`weapon_${weaponId}`, `Weapon Found: ${w.name}`, `Found: ${w.name}. ${w.description}`);
+        }
+    }
+
     // Track if a weapon was found during this examination
     let foundWeapon = null;
     
     // Check if a weapon is found by examining this object
     const allWeapons = getAllWeapons();
     for (const weapon of allWeapons) {
-        if (isWeaponInObject(weapon.id, objectId, gameState.weaponLocations)) {
+        if (isWeaponInObject(weapon.id, objectId, gameState.weaponLocations) &&
+            isWeaponSlotAllowed(weapon.id, objectId, scenarioId)) {
             if (!gameState.foundWeapons.includes(weapon.id)) {
                 gameState.foundWeapons.push(weapon.id);
                 foundWeapon = weapon;
@@ -106,6 +129,7 @@ export function examineObject(objectId) {
     }
     
     return {
+        objectId,
         name: obj.name,
         description: obj.description,
         clue: obj.clue,

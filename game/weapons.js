@@ -72,29 +72,104 @@ function shuffle(arr) {
 }
 
 /**
- * Randomly place each weapon in a unique examinable object slot
+ * Shared exclusion list for weapon placement.
+ * - The body never holds a weapon (examining it is about the wounds / autopsy).
+ * - In the doctor scenario the medical bag is missing its scalpel, so the scalpel
+ *   cannot also be found inside it.
+ * Portrait stays an allowed slot.
+ */
+export const WEAPON_PLACEMENT_EXCLUSIONS = Object.freeze([
+    Object.freeze({ slot: 'body' }),
+    Object.freeze({ slot: 'medical_bag', weapon: 'scalpel', scenario: 'doctor_precision' })
+]);
+
+export function isWeaponSlotAllowed(weaponId, slot, scenarioId) {
+    return !WEAPON_PLACEMENT_EXCLUSIONS.some(rule =>
+        rule.slot === slot &&
+        (!rule.weapon || rule.weapon === weaponId) &&
+        (!rule.scenario || rule.scenario === scenarioId));
+}
+
+/**
+ * Randomly place each weapon in a unique, allowed examinable object slot
+ * @param {string|null} scenarioId
  * @returns {object} Map of weaponId -> objectId
  */
-export function randomizeWeaponLocations() {
+export function randomizeWeaponLocations(scenarioId = null) {
     const weaponIds = Object.keys(ALL_WEAPONS);
-    const slots = shuffle(getExaminableSlots());
+    const allSlots = getExaminableSlots();
 
-    if (slots.length < weaponIds.length) {
+    if (allSlots.length < weaponIds.length) {
         console.error('VALIDATION ERROR: Not enough examinable slots for weapons.');
     }
 
     const locations = {};
-    weaponIds.forEach((weaponId, index) => {
-        locations[weaponId] = slots[index % slots.length];
+    const used = new Set();
+    weaponIds.forEach(weaponId => {
+        const candidates = shuffle(allSlots.filter(slot =>
+            !used.has(slot) && isWeaponSlotAllowed(weaponId, slot, scenarioId)));
+        const slot = candidates[0];
+        if (!slot) {
+            console.error('VALIDATION ERROR: No allowed slot left for a weapon.');
+            return;
+        }
+        used.add(slot);
+        locations[weaponId] = slot;
     });
     return locations;
 }
 
 /**
+ * Old-save migration: move unfound weapons out of forbidden slots into free slots.
+ * Pure: returns copies plus a `changed` flag. Deterministic (no Math.random).
+ * Weapons already found keep their stored location.
+ * @returns {{ weaponLocations: object, foundWeapons: string[], examinedObjects: string[], recoveredWeapons: string[], changed: boolean }}
+ */
+export function migrateWeaponPlacements({ weaponLocations, foundWeapons, examinedObjects }, scenarioId) {
+    const locations = { ...(weaponLocations || {}) };
+    const found = [...(foundWeapons || [])];
+    const examined = [...(examinedObjects || [])];
+    const recoveredWeapons = [];
+    let changed = false;
+    const order = getExaminableSlots();
+
+    for (const weaponId of Object.keys(ALL_WEAPONS)) {
+        const slot = locations[weaponId];
+        if (!slot || found.includes(weaponId)) continue;
+        if (isWeaponSlotAllowed(weaponId, slot, scenarioId)) continue;
+
+        const occupied = new Set(Object.values(locations));
+        const allowedFree = order.filter(s =>
+            !occupied.has(s) && isWeaponSlotAllowed(weaponId, s, scenarioId));
+        let destination = allowedFree.find(s => !examined.includes(s));
+        let unexamine = false;
+        if (!destination && allowedFree.length > 0) {
+            destination = allowedFree[0];
+            unexamine = true;
+        }
+
+        if (destination) {
+            locations[weaponId] = destination;
+            if (unexamine) {
+                const idx = examined.indexOf(destination);
+                if (idx !== -1) examined.splice(idx, 1);
+            }
+        } else {
+            // Malformed save with no free allowed slot: recover the weapon as found.
+            found.push(weaponId);
+            recoveredWeapons.push(weaponId);
+        }
+        changed = true;
+    }
+
+    return { weaponLocations: locations, foundWeapons: found, examinedObjects: examined, recoveredWeapons, changed };
+}
+
+/**
  * @deprecated Use randomizeWeaponLocations — kept for compatibility
  */
-export function getWeaponLocations() {
-    return randomizeWeaponLocations();
+export function getWeaponLocations(scenarioId = null) {
+    return randomizeWeaponLocations(scenarioId);
 }
 
 /**
