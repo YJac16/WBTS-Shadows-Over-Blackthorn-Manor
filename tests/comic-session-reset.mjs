@@ -54,7 +54,7 @@ async function comicState(page) {
     const hallButton = document.querySelector('#choices-container .choice-button');
     return {
       open: Boolean(overlay && !overlay.hidden),
-      scrollLeft: scroller ? scroller.scrollLeft : null,
+      scrollTop: scroller ? scroller.scrollTop : null,
       firstSrc: first?.getAttribute('src') || '',
       hallVisible: Boolean(hallButton && hallButton.offsetParent !== null),
       inert: document.getElementById('app')?.hasAttribute('inert') || false
@@ -83,7 +83,7 @@ async function scrollComicToEnd(page) {
     const scroller = document.getElementById('comic-scroller');
     const btn = document.getElementById('comic-continue-btn');
     return scroller && btn && !btn.classList.contains('is-pending')
-      && scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 2;
+      && scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 2;
   }, null, { timeout: 8000 });
 }
 
@@ -133,7 +133,7 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-01');
   let state = await comicState(page);
-  assert.equal(state.scrollLeft, 0, `${label}: opening comic should start at the top`);
+  assert.ok(state.scrollTop <= 60, `${label}: opening comic should start at the top`); // auto-scroll has already started
 
   await page.waitForFunction(() => document.querySelector('#comic-column img')?.getAttribute('src'));
   await scrollComicToEnd(page);
@@ -203,7 +203,7 @@ async function runViewport(browserType, contextOptions, label) {
 
   await waitForComic(page, 'cs-10');
   state = await comicState(page);
-  assert.equal(state.scrollLeft, 0, `${label}: ending comic opened at scrollLeft ${state.scrollLeft}, expected 0`);
+  assert.ok(state.scrollTop <= 60, `${label}: ending comic opened at scrollTop ${state.scrollTop}, expected 0`); // auto-scroll has already started
   assert.ok(state.firstSrc.includes(firstPanel('cs-10')), `expected cs-10 first panel, got ${state.firstSrc}`);
 
   await scrollComicToEnd(page);
@@ -213,7 +213,7 @@ async function runViewport(browserType, contextOptions, label) {
   await page.locator('#title-begin-btn').click();
   await waitForComic(page, 'cs-01');
   state = await comicState(page);
-  assert.equal(state.scrollLeft, 0, `${label}: next opening comic opened at scrollLeft ${state.scrollLeft}, expected 0`);
+  assert.ok(state.scrollTop <= 60, `${label}: next opening comic opened at scrollTop ${state.scrollTop}, expected 0`); // auto-scroll has already started
 
   await browser.close();
 }

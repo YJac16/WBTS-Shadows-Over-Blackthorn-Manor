@@ -257,41 +257,70 @@ async function testComic(page, input, vp) {
     await page.waitForSelector('#comic-overlay:not([hidden])', { timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('#comic-column img')?.getAttribute('src'));
     await page.waitForTimeout(500);
+    const top = () => page.evaluate(() => document.getElementById('comic-scroller').scrollTop);
     const m = await page.evaluate(() => {
         const s = document.getElementById('comic-scroller');
-        return { sw: s.scrollWidth, cw: s.clientWidth, sh: s.scrollHeight, ch: s.clientHeight };
+        const img = document.querySelector('#comic-column img');
+        return { sw: s.scrollWidth, cw: s.clientWidth, sh: s.scrollHeight, ch: s.clientHeight, iw: img.getBoundingClientRect().width };
     });
-    assert.ok(m.sw > m.cw * 1.5, `comic must be a wide horizontal strip (scrollWidth ${m.sw} vs ${m.cw})`);
-    assert.ok(m.sh <= m.ch + 2, 'comic must not scroll vertically');
+    assert.ok(m.sh > m.ch * 1.5, `comic must be a tall vertical stack (scrollHeight ${m.sh} vs ${m.ch})`);
+    assert.ok(m.sw <= m.cw + 2, 'comic must not scroll sideways');
+    assert.ok(m.iw >= m.cw * 0.95 || m.iw >= 1500, `panels use the full width (${m.iw} of ${m.cw})`);
 
-    // manual swipe moves it left to right
-    const y = vp.height / 2;
-    const s0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
-    await input.drag(vp.width * 0.8, y, vp.width * 0.3, y);
-    await page.waitForTimeout(500);
-    const s1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
-    assert.ok(s1 > s0 + 60, `swipe should scroll the strip forward (${s0} -> ${s1})`);
+    // Auto is ON when the comic opens and scrolls by itself, no tap needed
+    const autoBtn = page.locator('#comic-auto-btn');
+    assert.equal((await autoBtn.innerText()).trim(), 'Auto: ON', 'Auto starts ON');
+    assert.equal(await autoBtn.getAttribute('aria-pressed'), 'true');
+    const t0 = await top();
+    await page.waitForTimeout(1500);
+    const t1 = await top();
+    assert.ok(t1 > t0 + 15, `auto-scroll starts by itself (${t0} -> ${t1})`);
 
-    // auto-scroll, tap to pause, tap to resume
-    await input.tap(page.locator('#comic-auto-btn'));
-    await page.waitForTimeout(1800); // past the post-touch grace period
-    const a0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
-    await page.waitForTimeout(700);
-    const a1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
-    assert.ok(a1 > a0 + 15, `auto-scroll should advance (${a0} -> ${a1})`);
+    // swiping up by hand takes over; auto resumes after a short pause
+    const x = vp.width / 2;
+    await input.drag(x, vp.height * 0.8, x, vp.height * 0.25);
+    await page.waitForTimeout(600);
+    const s1 = await top();
+    assert.ok(s1 > t1 + 60, `a manual swipe scrolls the comic down (${t1} -> ${s1})`);
+    await page.waitForTimeout(3200);
+    const s2 = await top();
+    assert.ok(s2 > s1 + 10, `auto resumes after the swipe (${s1} -> ${s2})`);
+    await input.drag(x, vp.height * 0.25, x, vp.height * 0.8); // and back up
+    await page.waitForTimeout(600);
+    const back = await top();
+    assert.ok(back < s2 - 40, `swiping down scrolls back up (${s2} -> ${back})`);
+
+    // tap pauses, tap again resumes
+    await page.waitForTimeout(1800);
     await input.tapAt(vp.width * 0.5, vp.height * 0.55);
     await page.waitForTimeout(300);
-    const p0 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    const p0 = await top();
     await page.waitForTimeout(700);
-    const p1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
+    const p1 = await top();
     assert.ok(Math.abs(p1 - p0) < 3, `tap should pause auto-scroll (${p0} -> ${p1})`);
     assert.equal(await page.locator('#comic-paused').isVisible(), true, 'paused badge shown');
     await input.tapAt(vp.width * 0.5, vp.height * 0.55);
-    await page.waitForTimeout(700);
-    const r1 = await page.evaluate(() => document.getElementById('comic-scroller').scrollLeft);
-    assert.ok(r1 > p1 + 10, 'second tap resumes');
+    await page.waitForTimeout(800);
+    assert.ok((await top()) > p1 + 10, 'second tap resumes');
+
+    // Auto OFF: pure manual scrolling; ON again resumes from where it is
+    await input.tap(autoBtn);
+    assert.equal((await autoBtn.innerText()).trim(), 'Auto: OFF');
+    assert.equal(await autoBtn.getAttribute('aria-pressed'), 'false');
+    await page.waitForTimeout(1800);
+    const o0 = await top();
+    await page.waitForTimeout(1500);
+    assert.ok(Math.abs((await top()) - o0) < 3, 'with Auto OFF the comic stays put');
+    await input.drag(x, vp.height * 0.8, x, vp.height * 0.3);
+    await page.waitForTimeout(600);
+    const o1 = await top();
+    assert.ok(o1 > o0 + 60, 'manual scrolling works with Auto OFF');
+    await input.tap(autoBtn);
+    assert.equal((await autoBtn.innerText()).trim(), 'Auto: ON');
+    await page.waitForTimeout(2200);
+    assert.ok((await top()) > o1 + 15, 'Auto ON resumes from the current position');
     await shot(page, 'comic', vp);
-    log('  comic ok: wide strip, swipe, auto-scroll, tap pauses/resumes');
+    log('  comic ok: vertical webtoon stack, auto on at open, swipe takes over, tap pauses, Auto toggle');
 
     await input.tap(page.locator('#comic-skip-btn'));
     await page.waitForFunction(() => document.getElementById('comic-overlay')?.hidden === true, null, { timeout: 8000 });

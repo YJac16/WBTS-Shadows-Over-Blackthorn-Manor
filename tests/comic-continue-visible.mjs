@@ -39,8 +39,8 @@ async function assertContinueFullyVisible(page, label) {
       width: rect.width,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      scrollLeft: scroller.scrollLeft,
-      maxScroll: scroller.scrollWidth - scroller.clientWidth
+      scrollTop: scroller.scrollTop,
+      maxScroll: scroller.scrollHeight - scroller.clientHeight
     };
   });
 
@@ -55,8 +55,8 @@ async function assertContinueFullyVisible(page, label) {
   assert.ok(metrics.left >= 0, `${label}: Continue left edge is clipped`);
   assert.ok(metrics.right <= metrics.viewportWidth, `${label}: Continue right edge is clipped`);
   assert.ok(
-    metrics.scrollLeft >= metrics.maxScroll - 2,
-    `${label}: scroller is not at the true end (${metrics.scrollLeft} / ${metrics.maxScroll})`
+    metrics.scrollTop >= metrics.maxScroll - 2,
+    `${label}: scroller is not at the true end (${metrics.scrollTop} / ${metrics.maxScroll})`
   );
 }
 
@@ -84,7 +84,7 @@ async function runViewport(browserType, contextOptions, label) {
     const btn = document.getElementById('comic-continue-btn');
     if (!scroller || !btn || btn.classList.contains('is-pending')) return false;
     if (getComputedStyle(btn).visibility !== 'visible') return false;
-    return scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 2;
+    return scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 2;
   }, null, { timeout: 5000 });
   await assertContinueFullyVisible(page, `${label} keyboard End`);
   await browser.close();
