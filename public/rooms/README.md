@@ -29,3 +29,19 @@ Same box as percentages of image width and height, for hotspot placement on the 
 - center: 17.59% across, 43.07% down
 
 This box is the existing examine action `examine_portrait` ("Examine the family portrait").
+
+## Garden Shed
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `gardenShed.jpg` — source JPEG
+- `gardenShed.webp` — high-quality WebP copy of the same image
+
+The current Garden Shed room view still loads `public/Garden_Tool Shed (Blunt Force Narrative).jpg` through `room_gardenShed` in `game/media.js`. That key reuses the same file as the Garden (`room_garden`). Leave that older file in place. Point the landscape Garden Shed view at `rooms/gardenShed.jpg` or `rooms/gardenShed.webp` when wiring the new art.
+
+### Shed hotspots
+
+Pixel positions on the 3072×1024 image, origin top-left:
+
+- Gardening tools, existing examine action `examine_tools` (possible weapon spot): x 750–1240, tap point about x 990, y 370. As percentages: x 24.41–40.36%, tap about 32.23% across and 36.13% down.
+- Door, existing navigate action `go_garden` ("Return to Garden"): x 2250–2620, tap point about x 2400, y 490. As percentages: x 73.24–85.29%, tap about 78.13% across and 47.85% down. This door sits slightly off-screen to the right in the centred start view.
