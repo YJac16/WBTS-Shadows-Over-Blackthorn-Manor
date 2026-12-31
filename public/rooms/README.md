@@ -103,3 +103,30 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `
 `study-hotspots.json` / `kitchen-hotspots.json`, converted to percent in `PANORAMA_HOTSPOTS` (game/hotspots.js);
 figures stand at the centre of the figure floor. Remove a room's `ROOM_ART` entry and the old 4:3 picture and
 its older hotspot layout (`LEGACY_HOTSPOTS`) are used again.
+
+## Garden
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `garden.jpg` — source JPEG
+- `garden.webp` — high-quality WebP copy of the same image
+- `garden-hotspots.json` — hotspot boxes and tap points
+
+The current Garden room view still loads `public/Garden_Tool Shed (Blunt Force Narrative).jpg` through `room_garden` in `game/media.js`. That same file is also used by `room_gardenShed`. Leave the older file in place. Point the landscape Garden view at `rooms/garden.jpg` or `rooms/garden.webp` when wiring the new art.
+
+`game/scenes.js` currently gives the Garden only two actions: `go_hall` and `go_gardenShed`. The fountain, flower beds, and bench boxes are optional new examine actions. They are not in the game until those actions are added.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024, the paving in front of the fountain
+- x 2780–3072 holds only hedges. Keep that strip free for the landscape room buttons.
+
+### Garden hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2`:
+
+- `go_hall` (manor garden door, "Return to Grand Hall"): 800,350,940,575
+- `examine_flower_beds` (optional new examine action): 470,520,900,820
+- `examine_bench` (optional new examine action): 1120,520,1330,650
+- `examine_fountain` (optional new examine action): 1465,385,1775,715
+- `go_gardenShed` (shed door, "Go to Garden Shed"): 2035,355,2330,650
