@@ -31,7 +31,7 @@ const TRUE_ENDING_COMICS = {
  * @param {boolean} input.autopsyUnlocked
  * @returns {string|null}
  */
-export function resolveEndingComicId({ ending, scenarioId, autopsyUnlocked } = {}) {
+export function resolveEndingComicId({ ending, scenarioId, autopsyUnlocked, cause } = {}) {
     if (!ending) return null;
 
     if (ending === 'true') {
@@ -47,7 +47,8 @@ export function resolveEndingComicId({ ending, scenarioId, autopsyUnlocked } = {
         return 'cs-10';
     }
     if (ending === 'timeout') {
-        return 'cs-11';
+        // being noticed (suspicion 100) is not running out of time: use the Inconsistent Evidence comic
+        return cause === 'suspicion' ? 'cs-10' : 'cs-11';
     }
     return null;
 }

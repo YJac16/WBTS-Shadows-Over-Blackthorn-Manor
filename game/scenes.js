@@ -118,9 +118,9 @@ export const rooms = {
         actions: [
             { id: 'go_hall', text: 'Return to Grand Hall', location: 'grandHall', timeCost: 1 },
             { id: 'go_gardenShed', text: 'Go to Garden Shed', location: 'gardenShed', timeCost: 1 },
-            { id: 'examine_flower_beds', text: 'Search the flower beds', object: 'flower_beds', timeCost: 1 },
-            { id: 'examine_bench', text: 'Check the garden bench', object: 'garden_bench', timeCost: 1 },
-            { id: 'examine_fountain', text: 'Look at the fountain', object: 'fountain', timeCost: 1 }
+            { id: 'examine_flower_beds', text: 'Search the flower beds', object: 'flower_beds', timeCost: 0 },
+            { id: 'examine_bench', text: 'Check the garden bench', object: 'garden_bench', timeCost: 0 },
+            { id: 'examine_fountain', text: 'Look at the fountain', object: 'fountain', timeCost: 0 }
         ]
     },
     
@@ -241,6 +241,7 @@ export const objects = {
 
     flower_beds: {
         id: 'flower_beds',
+        flavour: true, // atmosphere only: costs no time and no suspicion
         name: 'Flower Beds',
         description: 'The beds are freshly turned despite the weather. Footprints cross them in the mud, some deep and some shallow, all washed half away by the rain.',
         clueId: null
@@ -248,6 +249,7 @@ export const objects = {
 
     garden_bench: {
         id: 'garden_bench',
+        flavour: true, // atmosphere only: costs no time and no suspicion
         name: 'Garden Bench',
         description: 'A stone bench under a dripping yew. Cigarette ends lie in the gravel at its foot: someone sat here a long time, waiting or thinking.',
         clueId: null
@@ -255,6 +257,7 @@ export const objects = {
 
     fountain: {
         id: 'fountain',
+        flavour: true, // atmosphere only: costs no time and no suspicion
         name: 'Stone Fountain',
         description: 'The fountain has overflowed in the storm, and its basin is full of leaves and rainwater. At the bottom, a glint, only a coin, wished away by someone long ago.',
         clueId: null

@@ -90,7 +90,8 @@ async function updateUI() {
         const comicId = resolveEndingComicId({
             ending: gameState.ending,
             scenarioId: gameState.activeScenario?.id || null,
-            autopsyUnlocked: Boolean(gameState.autopsyUnlocked)
+            autopsyUnlocked: Boolean(gameState.autopsyUnlocked),
+            cause: gameState.endingCause || null
         });
         if (comicId) {
             comicSequenceActive = true;

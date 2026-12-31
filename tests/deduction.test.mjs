@@ -253,5 +253,16 @@ for (const sid of IDS) {
   ok(gameState.ending === 'timeout' && gameState.endingCause === 'suspicion', 'suspicion ending records its cause');
 }
 
+// Garden scenery is free: no time, no suspicion
+{
+  fresh('wife_poison');
+  goTo('garden');
+  const t = gameState.timeRemaining, sus = gameState.suspicionLevel;
+  const acts = logic.getAvailableActions().filter((a) => ['examine_fountain', 'examine_flower_beds', 'examine_bench'].includes(a.id));
+  ok(acts.length === 3 && acts.every((a) => a.timeCost === 0), 'garden flavour actions advertise 0 time');
+  for (const a of acts) logic.examineObject(a.target);
+  ok(gameState.timeRemaining === t && gameState.suspicionLevel === sus, 'garden flavour actions cost no time and no suspicion');
+}
+
 restore();
 console.log('deduction checks passed:', checks);

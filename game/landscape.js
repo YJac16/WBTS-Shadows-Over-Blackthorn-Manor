@@ -26,6 +26,8 @@ let lastRoomId = null;
 let mq = null;
 let figuresNow = [];
 let userPanned = false;
+let panelUserToggled = false;
+let toggleEl = null;
 let roomNow = null;
 const currentRoomIdForPan = () => roomNow;
 let lastSync = null; // [roomId, actions, onAction] of the last syncLandscapeChoices call
@@ -117,30 +119,36 @@ export function initLandscape() {
     });
     viewport.__pan = pan; // handle for tests and the debug gym
 
+    toggleEl = document.getElementById('panel-toggle');
+    if (!toggleEl) {
+        toggleEl = document.createElement('button');
+        toggleEl.type = 'button';
+        toggleEl.id = 'panel-toggle';
+        toggleEl.className = 'panel-toggle';
+        toggleEl.hidden = true;
+        document.body.appendChild(toggleEl);
+        toggleEl.addEventListener('click', () => {
+            panelUserToggled = true;
+            document.body.classList.toggle('panel-collapsed');
+            updatePanelToggle();
+        });
+    }
+    const panelEl = document.getElementById('scene-scroll');
+    if (panelEl && window.ResizeObserver) new ResizeObserver(() => updatePanelToggle()).observe(panelEl);
+    window.addEventListener('resize', () => updatePanelToggle());
+
     // People in the room never go behind the story panel or the room buttons: the swipe range
     // is cut down so each figure (and its name plate) stays inside the clear part of the screen.
     pan.setLimits(({ vw, worldW, worldH }) => {
         if (!isLandscapeLayout()) return null;
         const cfgNow = roomConfig(currentRoomIdForPan());
         const keep = (cfgNow && cfgNow.keepVisible) || null; // { x, halfW } in percent of the image
-        if (figuresNow.length === 0 && !keep) return null;
-        const panel = document.getElementById('scene-scroll');
-        const nav = document.getElementById('room-nav');
-        const pr = panel && panel.offsetParent !== null ? panel.getBoundingClientRect() : null;
-        const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
-        const pad = 10;
-        const left = (pr && pr.width ? pr.right : 0) + pad;
-        const right = (nr && nr.width ? nr.left : vw) - pad;
+        if (!keep) return null;
+        // The full swipe range is kept even with people in the room (autoFrame opens the view clear
+        // of the panel, and the panel can be collapsed). Only an important object, such as the Grand Hall
+        // portrait, is held reachable at the left edge.
         let min = -Infinity;
         let max = Infinity;
-        figuresNow.forEach((f) => {
-            const el = layerEl && layerEl.querySelector(`.figure[data-suspect-id="${f.id}"]`);
-            const measured = el ? el.getBoundingClientRect().width / 2 : 0;
-            const half = Math.max(measured, (f.h / 100) * worldH * 0.3, 48);
-            const X = (f.x / 100) * worldW;
-            min = Math.max(min, left + half - X);
-            max = Math.min(max, right - half - BUBBLE_ROOM_PX - X); // the talk bubble sits beside the head
-        });
         if (keep) {
             // an important object (the Grand Hall portrait) must stay reachable at the left edge
             const keepMin = ((keep.halfW / 100) * worldW) + 8 - (keep.x / 100) * worldW;
@@ -204,42 +212,84 @@ function flipLabels() {
     if (!layerEl || !isLandscapeLayout()) return;
     const nav = document.getElementById('room-nav');
     const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
-    layerEl.querySelectorAll('.hotspot:not(.hotspot--talk)').forEach((btn) => {
-        const label = btn.querySelector('.hotspot__label');
+    const bottomRight = document.querySelector('.bottom-right');
+    const br = bottomRight && bottomRight.getClientRects().length > 0 ? bottomRight.getBoundingClientRect() : null;
+    const vw = window.innerWidth;
+    const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const hotspots = [...layerEl.querySelectorAll('.hotspot')];
+
+    // 1) rings: hide the ones that slid under the room buttons / off the screen, clip painted boxes to the play area
+    const cores = [];
+    hotspots.forEach((btn) => {
         const ring = btn.querySelector('.hotspot__ring');
-        if (ring && nr && nr.width) {
-            // a ring that has slid under the room buttons cannot be tapped: hide it rather than leave a ghost
-            const rb = ring.getBoundingClientRect();
-            const cx = rb.left + rb.width / 2, cy = rb.top + rb.height / 2;
-            const under = cx > nr.left - 6 && cy > nr.top - 6 && cy < nr.bottom + 6;
-            const off = cx < 8 || cx > window.innerWidth - 8;
-            btn.style.visibility = under || off ? 'hidden' : '';
-            if (under || off) return;
-        } else if (btn.style.visibility) {
-            btn.style.visibility = '';
+        if (!ring) return;
+        ring.style.clipPath = '';
+        btn.style.visibility = '';
+        const rb = ring.getBoundingClientRect();
+        const cx = rb.left + rb.width / 2, cy = rb.top + rb.height / 2;
+        const under = nr && nr.width && cx > nr.left - 6 && cy > nr.top - 6 && cy < nr.bottom + 6;
+        const off = cx < 8 || cx > vw - 8;
+        if (under || off) { btn.style.visibility = 'hidden'; return; }
+        if (btn.classList.contains('hotspot--box')) {
+            // the painted box may run under the room buttons or the bottom buttons: draw only what is in the clear
+            let right = 0, bottom = 0;
+            if (nr && nr.width && meets(rb, nr) && nr.left > rb.left + 20) right = Math.max(right, rb.right - nr.left + 2);
+            if (br && br.width && meets(rb, br) && br.top > rb.top + 20) bottom = Math.max(bottom, rb.bottom - br.top + 2);
+            if (right || bottom) ring.style.clipPath = `inset(0 ${Math.round(right)}px ${Math.round(bottom)}px 0)`;
         }
+        const r = btn.classList.contains('hotspot--box') ? 22 : Math.min(rb.width, rb.height) / 2;
+        cores.push({ btn, left: cx - r, right: cx + r, top: cy - r, bottom: cy + r });
+    });
+
+    // 2) labels: each stays beside its own ring, whole on screen, off the room buttons, other rings and other labels
+    const placed = [];
+    hotspots.forEach((btn) => {
+        const label = btn.querySelector('.hotspot__label');
         if (!label) return;
+        label.style.visibility = '';
+        if (btn.style.visibility === 'hidden' || btn.classList.contains('hotspot--talk')) return;
         if (btn.dataset.sideWanted === undefined) {
             btn.dataset.sideWanted = btn.classList.contains('hotspot--label-top') ? 'top' : btn.classList.contains('hotspot--label-left') ? 'left' : 'right';
         }
         const wanted = btn.dataset.sideWanted;
-        label.style.visibility = '';
-        const fits = (r) => r.left >= 4 && r.right <= window.innerWidth - 4
-            && !(nr && nr.width && r.left < nr.right && r.right > nr.left && r.top < nr.bottom && r.bottom > nr.top);
+        const isBox = btn.classList.contains('hotspot--box');
         const apply = (side) => {
             btn.classList.toggle('hotspot--label-left', side === 'left');
             btn.classList.toggle('hotspot--label-top', side === 'top');
+            btn.classList.toggle('hotspot--label-center', side === 'center');
         };
-        const order = wanted === 'left' ? ['left', 'right', 'top'] : wanted === 'top' ? ['top', 'right', 'left'] : ['right', 'left', 'top'];
+        const others = cores.filter((c) => c.btn !== btn);
+        const ok = (r) => r.left >= 4 && r.right <= vw - 4
+            && !(nr && nr.width && meets(r, nr)) && !(br && br.width && meets(r, br))
+            && !others.some((c) => meets(r, c)) && !placed.some((p) => meets(r, p));
+        const base = wanted === 'left' ? ['left', 'right', 'top'] : wanted === 'top' ? ['top', 'right', 'left'] : ['right', 'left', 'top'];
+        const order = isBox ? ['center', ...base] : base;
         for (const side of order) {
             apply(side);
-            if (fits(label.getBoundingClientRect())) return;
+            const r = label.getBoundingClientRect();
+            if (ok(r)) { placed.push(r); return; }
         }
-        // no side fits: show the side that overflows least, never under the room buttons
+        // nothing fits without covering something: leave the label out rather than mislead
         apply(wanted);
         label.style.visibility = 'hidden';
     });
 }
+
+/** The handle that folds the story panel away and brings it back. */
+function updatePanelToggle() {
+    if (!toggleEl) return;
+    const active = isLandscapeLayout() && !document.body.classList.contains('ending-active') && navShown();
+    toggleEl.hidden = !active;
+    if (!active) return;
+    const collapsed = document.body.classList.contains('panel-collapsed');
+    toggleEl.textContent = collapsed ? '▴ Story' : '▾ Hide story';
+    toggleEl.setAttribute('aria-expanded', String(!collapsed));
+    const panel = document.getElementById('scene-scroll');
+    const pr = !collapsed && panel ? panel.getBoundingClientRect() : null;
+    const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
+    toggleEl.style.bottom = pr ? `${Math.round(window.innerHeight - pr.top + 4)}px` : `${Math.round(hud + 8)}px`;
+}
+const navShown = () => { const n = document.getElementById('room-nav'); return Boolean(n && !n.hidden); };
 
 /**
  * Choose the opening view that leaves the most hotspots and faces clear of the story panel and the
@@ -247,9 +297,10 @@ function flipLabels() {
  */
 function autoFrame() {
     if (!pan || !isLandscapeLayout() || userPanned) return;
+    if (!panelUserToggled) document.body.classList.remove('panel-collapsed'); // measure with the panel open
     const panel = document.getElementById('scene-scroll');
     const nav = document.getElementById('room-nav');
-    const pr = panel && panel.offsetParent !== null ? panel.getBoundingClientRect() : null;
+    const pr = panel && panel.getClientRects().length > 0 ? panel.getBoundingClientRect() : null;
     const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
     const vw = window.innerWidth;
     const targets = [];
@@ -267,21 +318,34 @@ function autoFrame() {
         const b = el.getBoundingClientRect(); // the face: the top of the figure
         targets.push({ cx: b.left + b.width / 2, cy: b.top + b.height * 0.2, r: Math.max(18, b.width * 0.25), ry: Math.max(18, b.height * 0.15) });
     });
-    if (!targets.length) return;
+    if (!targets.length) { updatePanelToggle(); return; }
     const hit = (box, cx, cy, r, ry) => box && cx + r > box.left && cx - r < box.right && cy + ry > box.top && cy - ry < box.bottom;
     const base = pan.x;
-    let best = null;
-    for (let cand = Math.round(pan.hi); cand >= Math.round(pan.lo); cand -= 6) {
-        const d = cand - base;
-        let clear = 0;
-        targets.forEach((t) => {
-            const cx = t.cx + d;
-            if (cx - t.r >= 0 && cx + t.r <= vw && !hit(pr, cx, t.cy, t.r, t.ry) && !hit(nr, cx, t.cy, t.r, t.ry)) clear += 1;
-        });
-        const dist = Math.abs(cand - base);
-        if (!best || clear > best.clear || (clear === best.clear && dist < best.dist)) best = { cand, clear, dist };
+    // Best view for the current panel state; if the open panel forces something out of view, try with it
+    // folded away, and fold it when that shows everything.
+    const search = (panelBox) => {
+        let best = null;
+        for (let cand = Math.round(pan.hi); cand >= Math.round(pan.lo); cand -= 6) {
+            const d = cand - base;
+            let clear = 0;
+            targets.forEach((t) => {
+                const cx = t.cx + d;
+                if (cx - t.r >= 0 && cx + t.r <= vw && !hit(panelBox, cx, t.cy, t.r, t.ry) && !hit(nr, cx, t.cy, t.r, t.ry)) clear += 1;
+            });
+            const dist = Math.abs(cand - base);
+            if (!best || clear > best.clear || (clear === best.clear && dist < best.dist)) best = { cand, clear, dist };
+        }
+        return best;
+    };
+    let best = search(pr);
+    let fold = false;
+    if (!panelUserToggled && pr && best && best.clear < targets.length) {
+        const free = search(null);
+        if (free && free.clear > best.clear) { best = free; fold = true; }
     }
     if (best && Math.abs(best.cand - base) > 1) pan.setX(best.cand);
+    if (!panelUserToggled) document.body.classList.toggle('panel-collapsed', fold);
+    updatePanelToggle();
     flipLabels();
 }
 
@@ -300,6 +364,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
             pan.setAnchorY(framing || (cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y));
             pan.setStartBias(cfg && typeof cfg.startBias === 'number' ? cfg.startBias : 0.41);
             userPanned = false;
+            panelUserToggled = false;
             needReset = true; // done once the room buttons are in place (their width limits the pan)
             lastRoomId = key;
         }
@@ -345,6 +410,8 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
+    document.body.classList.remove('panel-collapsed');
+    if (toggleEl) toggleEl.hidden = true;
     const mb = document.getElementById('room-nav-map');
     if (mb) mb.hidden = true;
     lastSync = null;

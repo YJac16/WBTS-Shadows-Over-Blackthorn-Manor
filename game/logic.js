@@ -84,12 +84,12 @@ export function examineObject(objectId) {
     }
     
     // Only consume time if we can actually examine it
-    if (!consumeTime(1, 'examine')) {
+    if (!obj.flavour && !consumeTime(1, 'examine')) {
         return null; // Time ran out
     }
     
-    // Increase suspicion when examining objects (investigating raises suspicion)
-    increaseSuspicion(2, 'examine_object');
+    // Increase suspicion when examining objects (investigating raises suspicion); scenery costs nothing
+    if (!obj.flavour) increaseSuspicion(2, 'examine_object');
     
     gameState.examinedObjects.add(objectId);
     
@@ -293,7 +293,7 @@ export function getAvailableActions() {
                 id: action.id,
                 text: action.text,
                 target: action.location,
-                timeCost: action.timeCost || 1
+                timeCost: action.timeCost ?? 1
             });
         } else if (action.object) {
             const examined = gameState.examinedObjects.has(action.object);
@@ -302,7 +302,7 @@ export function getAvailableActions() {
                 id: action.id,
                 text: examined ? `${action.text} (Examined)` : action.text,
                 target: action.object,
-                timeCost: action.timeCost || 1,
+                timeCost: action.timeCost ?? 1,
                 examined: examined
             });
         }

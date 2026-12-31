@@ -339,7 +339,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     if (floorFigure) {
         const band = document.createElement('div');
         band.className = 'floor-band';
-        band.style.top = `${floorFigure.figure.y - 12}%`;
+        band.style.top = `${floorFigure.figure.y - 17}%`; // a plain dark floor: these close-up pictures have none of their own
         layer.appendChild(band);
     }
     const hasFigures = spots.some((h) => h.kind === 'talk');

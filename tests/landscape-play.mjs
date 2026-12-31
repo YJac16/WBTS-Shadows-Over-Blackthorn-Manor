@@ -361,6 +361,11 @@ async function tapAction(page, input, vp, actionId, type) {
     }
     const sel = `#room-nav [data-action-id="${actionId}"], #choices-container [data-action-id="${actionId}"]`;
     const btn = page.locator(sel).first();
+    if (await page.evaluate(() => document.body.classList.contains('panel-collapsed') && !document.querySelector('#room-nav [data-action-id]:not([hidden])'))) { /* nav only */ }
+    if (type !== 'navigate' && await page.evaluate(() => document.body.classList.contains('panel-collapsed'))) {
+        await input.tap(page.locator('#panel-toggle')); // the story panel is folded away: open it to reach the button
+        await page.waitForTimeout(150);
+    }
     await btn.waitFor({ state: 'visible', timeout: 5000 }).catch(async (e) => { await page.screenshot({ path: '/tmp/fail.png' }); throw new Error('button ' + actionId + ' not visible; hotspots=' + (await hot.count())); });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
     await page.waitForTimeout(150);
@@ -496,6 +501,7 @@ async function playthrough(page, input, vp) {
     await page.waitForTimeout(200);
 
     // 3) accuse
+    if (await page.evaluate(() => document.body.classList.contains('panel-collapsed'))) { await input.tap(page.locator('#panel-toggle')); await page.waitForTimeout(150); }
     await input.tap(accuseBtn);
     await page.waitForSelector('[data-suspect-id]', { timeout: 5000 });
     await shot(page, 'accusation', vp);

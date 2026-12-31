@@ -1025,7 +1025,7 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
     bottom: 0;
     pointer-events: none;
     z-index: 0;
-    background: linear-gradient(to bottom, rgba(8, 6, 4, 0) 0%, rgba(8, 6, 4, 0.72) 22%, rgba(8, 6, 4, 0.94) 100%);
+    background: linear-gradient(to bottom, rgba(8, 6, 4, 0) 0%, rgba(8, 6, 4, 0.85) 30%, rgba(8, 6, 4, 0.97) 100%);
 }
 .figure::before { /* contact shadow so feet sit on the floor */
     content: '';
@@ -1039,3 +1039,37 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
     pointer-events: none;
 }
 .hud-map[hidden] { display: none !important; }
+
+/* Story panel handle: fold the panel away when it would cover something */
+body.ls.panel-collapsed #scene-scroll { display: none; }
+.panel-toggle { display: none; }
+body.ls .panel-toggle:not([hidden]) {
+    display: inline-flex;
+    position: fixed;
+    left: var(--ls-inset-l, 10px);
+    z-index: 31;
+    min-height: 28px;
+    padding: 0 10px;
+    align-items: center;
+    font-family: inherit;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #e9d9b4;
+    background: rgba(12, 10, 8, 0.88);
+    border: 1px solid var(--ls-gold-soft);
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+/* Painted-box hotspots: the label sits on its own object, not on a neighbour */
+.hotspot--box.hotspot--label-center .hotspot__label {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+}
+/* Exits and objects sit above the people, so a figure never hides a door */
+.hotspot--door { z-index: 4; }
+.hotspot--talk { z-index: 5; }

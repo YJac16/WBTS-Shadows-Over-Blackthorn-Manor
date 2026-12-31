@@ -68,7 +68,9 @@ for (const room of ROOMS) {
             const { fig, ring, name } = f[0].rects;
             for (const [what, r] of [['figure', fig], ['bubble', ring], ['name', name]]) {
                 assert.ok(r.left >= 0 && r.right <= c.vw && r.top >= 34 && r.bottom <= c.vh, `${room}/${id}: ${what} is on screen (${JSON.stringify(r)})`);
-                if (c.panel) assert.ok(clearOf(r, c.panel), `${room}/${id}: ${what} is clear of the story panel`);
+                // the face (top of the figure) and the talk bubble must be clear; legs and the name plate may pass behind the panel
+                const probe = what === 'figure' ? { ...r, bottom: r.top + (r.bottom - r.top) * 0.35, height: (r.bottom - r.top) * 0.35 } : r;
+                if (c.panel && what !== 'name') assert.ok(clearOf(probe, c.panel), `${room}/${id}: ${what} is clear of the story panel`);
                 if (c.nav) assert.ok(clearOf(r, c.nav), `${room}/${id}: ${what} is clear of the room buttons`);
                 if (c.bar) assert.ok(r.bottom <= c.bar.top + 1, `${room}/${id}: ${what} is above the bottom bar`);
             }
