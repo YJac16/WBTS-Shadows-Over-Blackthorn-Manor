@@ -208,6 +208,47 @@ export function renderScene(sceneData) {
             stageName.textContent = locationName;
         }
     }
+
+    // Every new scene opens at the top of the single mobile scroll column
+    const sceneScroll = document.getElementById('scene-scroll');
+    if (sceneScroll) {
+        sceneScroll.scrollTop = 0;
+        updateMoreBelowCue(sceneScroll);
+    }
+}
+
+/**
+ * Mobile: toggle the soft bottom fade while there is more content below the fold.
+ */
+export function updateMoreBelowCue(sceneScroll = document.getElementById('scene-scroll')) {
+    if (!sceneScroll) return;
+    const more = sceneScroll.scrollHeight - sceneScroll.clientHeight - sceneScroll.scrollTop > 2;
+    sceneScroll.classList.toggle('has-more-below', more);
+}
+
+if (typeof window !== 'undefined') {
+    const bindMoreBelowCue = () => {
+        const sceneScroll = document.getElementById('scene-scroll');
+        if (!sceneScroll || sceneScroll.dataset.moreBelowBound) return;
+        sceneScroll.dataset.moreBelowBound = '1';
+        const update = () => updateMoreBelowCue(sceneScroll);
+        sceneScroll.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(update);
+            ro.observe(sceneScroll);
+            for (const child of sceneScroll.children) ro.observe(child);
+        }
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(update).observe(sceneScroll, { childList: true, subtree: true, characterData: true });
+        }
+        update();
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindMoreBelowCue);
+    } else {
+        bindMoreBelowCue();
+    }
 }
 
 /**

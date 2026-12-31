@@ -1781,3 +1781,190 @@ body.comic-active {
         transition: none;
     }
 }
+
+/* === Mobile Option B v2: faded stage backdrop + bottom-bar safe-area fix ===
+   Root cause: the "P0 Mobile 6-choice Grand Hall clipping fix" block set
+   #game-container to 100dvh - 44px - safe-top, which drops the bottom-bar
+   allowance, so content ran under the fixed Time/Suspicion/MENU bar.
+   Mobile only (<=768px). Endings keep their own full-screen treatment. */
+@media (max-width: 768px) {
+    :root {
+        --hud-h: 56px;
+        --bar-h: 44px;
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        --solid: #050505;
+        --stage-h: clamp(112px, 22dvh, 200px);
+    }
+
+    body:not(.ending-active) #game-container {
+        position: relative;
+        height: calc(100dvh - var(--bar-h) - var(--sat));
+        max-height: none;
+        padding: 0;
+        overflow: hidden;
+        background: var(--solid);
+    }
+
+    body:not(.ending-active) #game-content {
+        display: block;
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    /* Pinned room band: stays at the top at every scroll position */
+    body:not(.ending-active) #room-stage {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(var(--bar-h) + var(--sat));
+        height: var(--stage-h);
+        max-height: none;
+        z-index: auto; /* overrides z-index 5 above; a z-index here would trap the fixed backdrop (.room-stage-frame,
+           z-index 0) in a stacking context above the story column */
+        pointer-events: none;
+        border: 0;
+        padding: 0 0.7rem 0.5rem;
+        background: transparent;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-start;
+    }
+
+    body:not(.ending-active) #room-stage .location {
+        position: relative;
+        z-index: 3;
+        display: inline-block;
+        margin: 0;
+        border: 0;
+        font-style: italic;
+        font-size: 0.95rem;
+        color: #f1e8d6;
+        padding: 0.2rem 0.6rem;
+        border-radius: 3px;
+        background: rgba(5, 5, 5, 0.72);
+        text-shadow: 0 1px 2px #000;
+        text-align: left;
+    }
+
+    /* Full-screen faded backdrop behind the story and choices */
+    body:not(.ending-active) .room-stage-frame {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        max-height: none;
+        overflow: hidden;
+        pointer-events: none;
+        background: var(--solid);
+        border-radius: 0;
+    }
+
+    body:not(.ending-active) .room-stage-frame::after {
+        pointer-events: none;
+        background: linear-gradient(to bottom,
+            rgba(5, 5, 5, 0.30) 0%,
+            rgba(5, 5, 5, 0.12) 14%,
+            rgba(5, 5, 5, 0.45) 26%,
+            rgba(5, 5, 5, 0.92) 36%,
+            var(--solid) 42%,
+            var(--solid) 100%);
+    }
+
+    body:not(.ending-active) #room-stage .room-image {
+        position: absolute;
+        left: 50%;
+        top: calc(var(--bar-h) + var(--sat));
+        transform: translateX(-50%);
+        width: auto;
+        height: max(300px, 46dvh);
+        max-width: none;
+        object-fit: cover;
+    }
+
+    /* One scroll container for story + choices */
+    body:not(.ending-active) #scene-scroll {
+        position: relative;
+        z-index: 1;
+        height: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        padding: var(--stage-h) 0.7rem calc(var(--hud-h) + var(--sab) + 20px);
+        scroll-padding-bottom: calc(var(--hud-h) + var(--sab) + 20px);
+        /* 18px dark fade under the pinned room band: text dissolves instead of being cut */
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--stage-h), #000 calc(var(--stage-h) + 18px), #000 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, transparent var(--stage-h), #000 calc(var(--stage-h) + 18px), #000 100%);
+    }
+
+    /* Soft bottom fade above the bar while there is more content below */
+    body:not(.ending-active) #scene-scroll.has-more-below {
+        -webkit-mask-image:
+            linear-gradient(to bottom, transparent 0, transparent var(--stage-h), #000 calc(var(--stage-h) + 18px), #000 100%),
+            linear-gradient(to bottom, #000 calc(100% - var(--hud-h) - var(--sab) - 40px), rgba(0, 0, 0, 0.25) calc(100% - var(--hud-h) - var(--sab)));
+        -webkit-mask-composite: source-in;
+        mask-image:
+            linear-gradient(to bottom, transparent 0, transparent var(--stage-h), #000 calc(var(--stage-h) + 18px), #000 100%),
+            linear-gradient(to bottom, #000 calc(100% - var(--hud-h) - var(--sab) - 40px), rgba(0, 0, 0, 0.25) calc(100% - var(--hud-h) - var(--sab)));
+        mask-composite: intersect;
+    }
+
+    /* Accusation screen hides the room stage: no band, no backdrop */
+    body:not(.ending-active) #game-content:has(#room-stage.is-hidden) #scene-scroll,
+    body:not(.ending-active) #game-content:has(#room-stage.is-hidden) #scene-scroll.has-more-below {
+        padding-top: 0.75rem;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    body:not(.ending-active) #scene-narrative {
+        flex: 0 0 auto;
+        min-height: 96px;
+        max-height: none;
+        overflow: visible;
+        background: rgba(5, 5, 5, 0.88);
+        color: #ececec;
+        overflow-wrap: anywhere;
+        border: 1px solid rgba(201, 168, 106, 0.28);
+        border-left: 2px solid rgba(201, 168, 106, 0.65);
+        border-radius: 3px;
+        padding: 0.7rem 0.85rem;
+        font-size: 0.92rem;
+        line-height: 1.55;
+    }
+
+    body:not(.ending-active) #choices-container {
+        flex: 0 0 auto;
+        overflow: visible;
+        justify-content: flex-start !important;
+        gap: 8px;
+        margin-top: 0.75rem;
+        padding: 0;
+    }
+
+    body:not(.ending-active) .choice-button {
+        min-height: 48px;
+        background-color: rgba(5, 5, 5, 0.92);
+        color: #ececec;
+        border-color: rgba(201, 168, 106, 0.6);
+        padding: 0.6rem 0.85rem;
+        line-height: 1.3;
+        text-align: center;
+    }
+
+    body:not(.ending-active) .mobile-bottom-bar {
+        background: var(--solid);
+        min-height: calc(var(--hud-h) + var(--sab));
+    }
+
+    .bottom-menu-toggle {
+        min-height: 44px;
+        min-width: 64px;
+    }
+}
