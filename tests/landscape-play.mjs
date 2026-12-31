@@ -153,9 +153,9 @@ async function testPan(page, input, vp) {
     assert.ok(x1 >= minX && x1 <= maxX, `pan must stay inside [${minX}, ${maxX}], got ${x1}`);
 
     // hard clamp at both edges
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
-    await input.drag(vw * 0.1, y, vw * 0.95, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
+    await input.drag(vw * 0.55, y, vw * 0.97, y);
     assert.equal(await waitSettled(page), maxX, 'left edge clamp');
     await input.drag(vw * 0.65, y, vw * 0.05, y);
     await input.drag(vw * 0.65, y, vw * 0.05, y);
@@ -231,7 +231,9 @@ async function testRotateRoundTrip(page, input, vp) {
     assert.ok(navCount >= 1, 'room buttons start in the right-edge column');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
-    assert.equal(await page.locator('body.ls').count(), 0, 'portrait leaves landscape mode');
+    const desktopPointer = await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
+    // a phone held upright gets the portrait stage; a desktop (mouse) window never falls back to portrait
+    assert.equal(await page.locator('body.ls').count(), desktopPointer ? 1 : 0, desktopPointer ? 'desktop keeps the landscape layout in a tall window' : 'portrait leaves landscape mode');
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.waitForTimeout(500); // no action in between: the layout must restore by itself
     assert.equal(await page.locator('body.ls').count(), 1, 'landscape mode is back');
