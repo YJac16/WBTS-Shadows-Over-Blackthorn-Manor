@@ -13,7 +13,7 @@
     "test": "node --test tests/comic-map.test.mjs tests/landscape-manifest.test.mjs tests/weapon-placement.test.mjs && node tests/weapon-migration.test.mjs",
     "test:comic-end": "node tests/comic-continue-visible.mjs",
     "test:comic-session": "node tests/comic-session-reset.mjs",
-    "test:landscape": "node tests/landscape-play.mjs"
+    "test:landscape": "node tests/landscape-play.mjs && node tests/landscape-layout.mjs"
   },
   "devDependencies": {
     "vite": "^5.0.0"

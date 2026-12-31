@@ -302,6 +302,24 @@ function wireTitleScreen() {
         });
     }
 
+    // Touch safety net: if a finger lifts on a title button and the browser never delivers the
+    // click (some emulators/overlays swallow it), activate the button ourselves, exactly once.
+    [beginBtn, continueBtn].forEach((btn) => {
+        if (!btn) return;
+        let pending = null;
+        btn.addEventListener('click', () => { if (pending) { clearTimeout(pending); pending = null; } });
+        btn.addEventListener('pointerup', (e) => {
+            if (e.pointerType === 'mouse' || e.button > 0) return;
+            const r = btn.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+            if (pending) clearTimeout(pending);
+            pending = setTimeout(() => {
+                pending = null;
+                if (!btn.classList.contains('hidden') && !document.getElementById('title-screen')?.classList.contains('hidden')) btn.click();
+            }, 350);
+        });
+    });
+
     if (continueBtn) {
         continueBtn.addEventListener('click', () => enterPlay(false));
         continueBtn.classList.toggle('hidden', !hasSave());
