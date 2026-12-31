@@ -383,7 +383,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
         layer.appendChild(button);
         // A door hotspot keeps its room button. An object near either far edge can be out of reach
         // while someone stands in the room (they limit the swipe), so it keeps its button as well.
-        const farRight = kind === 'examine' && (x > 78 || x < 20) && hasFigures;
+        const farRight = kind === 'examine' && ((x > 78 && hasFigures) || (x < 20 && (hasFigures || y > 60))) /* low on the left: the story panel sits there */;
         if (kind !== 'door' && !farRight) covered.add(action.id);
     });
 
