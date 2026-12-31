@@ -241,8 +241,32 @@ function flipLabels() {
         cores.push({ btn, left: cx - r, right: cx + r, top: cy - r, bottom: cy + r });
     });
 
-    // 2) labels: each stays beside its own ring, whole on screen, off the room buttons, other rings and other labels
+    // 2a) name plates under the figures: keep them whole on screen and off the room buttons
+    const figureRects = [];
+    layerEl.querySelectorAll('.figure').forEach((fig) => {
+        const plate = fig.querySelector('.figure__name');
+        if (plate) {
+            plate.style.translate = '';
+            const pr = plate.getBoundingClientRect();
+            let dx = 0;
+            const limitRight = nr && nr.width && pr.bottom > nr.top && pr.top < nr.bottom ? Math.min(vw, nr.left) : vw;
+            if (pr.left < 4) dx = 4 - pr.left;
+            else if (pr.right > limitRight - 4) dx = limitRight - 4 - pr.right;
+            if (dx) plate.style.translate = `${Math.round(dx)}px 0`;
+            figureRects.push(plate.getBoundingClientRect());
+        }
+        figureRects.push(fig.getBoundingClientRect());
+    });
+    const rect = (sel) => { const el = document.querySelector(sel); return el && el.getClientRects().length > 0 ? el.getBoundingClientRect() : null; };
+    const fixed = [rect('#objective-strip'), rect('#panel-toggle'), rect('#scene-scroll'), rect('.athariq-bar'), rect('.mobile-bottom-bar')].filter(Boolean);
+    const topBar = rect('.athariq-bar');
+    const topLimit = Math.max(topBar ? topBar.bottom : 0, 36) + 2;
+
+    // 2b) labels: each stays beside its own ring, whole on screen, off the room buttons, figures, banners,
+    // other rings and other labels (rings first, then relaxed to just the ring cores), else it is left out
     const placed = [];
+    const ringRects = hotspots.filter((h) => h.style.visibility !== 'hidden' && !h.classList.contains('hotspot--talk'))
+        .map((h) => ({ btn: h, rect: h.querySelector('.hotspot__ring')?.getBoundingClientRect() })).filter((r) => r.rect);
     hotspots.forEach((btn) => {
         const label = btn.querySelector('.hotspot__label');
         if (!label) return;
@@ -256,18 +280,24 @@ function flipLabels() {
         const apply = (side) => {
             btn.classList.toggle('hotspot--label-left', side === 'left');
             btn.classList.toggle('hotspot--label-top', side === 'top');
+            btn.classList.toggle('hotspot--label-bottom', side === 'bottom');
             btn.classList.toggle('hotspot--label-center', side === 'center');
         };
         const others = cores.filter((c) => c.btn !== btn);
-        const ok = (r) => r.left >= 4 && r.right <= vw - 4
+        const otherRings = ringRects.filter((r) => r.btn !== btn).map((r) => r.rect);
+        const ok = (r, strict) => r.left >= 4 && r.right <= vw - 4 && r.top >= topLimit && r.bottom <= window.innerHeight - 4
             && !(nr && nr.width && meets(r, nr)) && !(br && br.width && meets(r, br))
-            && !others.some((c) => meets(r, c)) && !placed.some((p) => meets(r, p));
-        const base = wanted === 'left' ? ['left', 'right', 'top'] : wanted === 'top' ? ['top', 'right', 'left'] : ['right', 'left', 'top'];
+            && !fixed.some((f) => meets(r, f)) && !figureRects.some((f) => meets(r, f))
+            && !(strict ? otherRings.some((o) => meets(r, o)) : others.some((c) => meets(r, c)))
+            && !placed.some((p) => meets(r, p));
+        const base = wanted === 'left' ? ['left', 'right', 'top', 'bottom'] : wanted === 'top' ? ['top', 'right', 'left', 'bottom'] : ['right', 'left', 'top', 'bottom'];
         const order = isBox ? ['center', ...base] : base;
-        for (const side of order) {
-            apply(side);
-            const r = label.getBoundingClientRect();
-            if (ok(r)) { placed.push(r); return; }
+        for (const strict of [true, false]) {
+            for (const side of order) {
+                apply(side);
+                const r = label.getBoundingClientRect();
+                if (ok(r, strict)) { placed.push(r); return; }
+            }
         }
         // nothing fits without covering something: leave the label out rather than mislead
         apply(wanted);
@@ -285,9 +315,15 @@ function updatePanelToggle() {
     toggleEl.textContent = collapsed ? '▴ Story' : '▾ Hide story';
     toggleEl.setAttribute('aria-expanded', String(!collapsed));
     const panel = document.getElementById('scene-scroll');
-    const pr = !collapsed && panel ? panel.getBoundingClientRect() : null;
+    const pr = panel && panel.getClientRects().length > 0 ? panel.getBoundingClientRect() : null;
     const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ls-hud-h')) || 44;
-    toggleEl.style.bottom = pr ? `${Math.round(window.innerHeight - pr.top + 4)}px` : `${Math.round(hud + 8)}px`;
+    if (collapsed && pr) { // the chip strip hangs at the top: put the handle under it
+        toggleEl.style.top = `${Math.round(pr.bottom + 4)}px`;
+        toggleEl.style.bottom = 'auto';
+    } else {
+        toggleEl.style.top = 'auto';
+        toggleEl.style.bottom = pr ? `${Math.round(window.innerHeight - pr.top + 4)}px` : `${Math.round(hud + 8)}px`;
+    }
 }
 const navShown = () => { const n = document.getElementById('room-nav'); return Boolean(n && !n.hidden); };
 

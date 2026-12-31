@@ -1010,6 +1010,12 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
 .hotspot--box .hotspot__ring { border-radius: 6px; }
 .hotspot--box .hotspot__label { left: calc(100% + 8px); }
 .hotspot--box.hotspot--label-left .hotspot__label { left: auto; right: calc(100% + 8px); }
+.hotspot--label-bottom .hotspot__label {
+    left: 50%;
+    top: calc(100% + 6px);
+    bottom: auto;
+    transform: translateX(-50%);
+}
 .hotspot--label-top .hotspot__label {
     left: 50%;
     top: auto;
@@ -1032,7 +1038,32 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
 .hud-map[hidden] { display: none !important; }
 
 /* Story panel handle: fold the panel away when it would cover something */
-body.ls.panel-collapsed #scene-scroll { display: none; }
+/* Folded: the story text goes away but every action that has no hotspot stays reachable as a chip strip */
+body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #scene-scroll {
+    /* top-left under the header: the lower part of the picture (where objects and feet are) stays clear */
+    top: calc(var(--ls-top-h, 34px) + 8px);
+    bottom: auto;
+    width: max(150px, calc(50vw - 170px));
+    max-width: none;
+    max-height: 130px;
+    overflow: hidden;
+    background: transparent;
+    border: 0;
+}
+body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #scene-narrative { display: none; }
+body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #choices-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0 0 4px;
+}
+body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #choices-container .choice-button {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.74rem;
+}
+body.ls.panel-collapsed:not(.ending-active):not(.accusation-active):not(.title-active) #scene-scroll:not(:has(.choice-button:not(.is-hotspot-covered))) { display: none; }
 .panel-toggle { display: none; }
 body.ls .panel-toggle:not([hidden]) {
     display: inline-flex;

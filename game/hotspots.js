@@ -52,7 +52,7 @@ const PANORAMA_HOTSPOTS = {
         anchorY: 0.9,
         objects: [
             { actionId: 'go_corridor', x: 25.23, y: 43.95, w: 8.79, h: 62.50, label: "Return to Corridor", side: 'right' },
-            { actionId: 'examine_vanity', x: 62.66, y: 57.62, w: 15.30, h: 56.64, label: "Examine the vanity", side: 'left' },
+            { actionId: 'examine_vanity', x: 62.50, y: 64.45, w: 13.02, h: 42.97, label: "Examine the vanity", side: 'left' },
             { actionId: 'examine_letter', x: 49.74, y: 48.83, w: 9.77, h: 23.44, label: "Read the letter", side: 'right' }
         ],
         talkSlots: []
@@ -81,8 +81,8 @@ const PANORAMA_HOTSPOTS = {
         anchorY: 0.9,
         objects: [
             { actionId: 'go_hall', x: 39.18, y: 45.75, w: 7.32, h: 61.82, label: "Return to Grand Hall", side: 'left' },
-            { actionId: 'examine_body', x: 70.31, y: 73.93, w: 16.60, h: 50.59, label: "Examine the body", side: 'left' },
-            { actionId: 'examine_desk', x: 84.15, y: 78.61, w: 9.96, h: 40.04, label: "Search the desk", side: 'left' },
+            { actionId: 'examine_body', x: 70.31, y: 69.5, w: 16.60, h: 38, label: "Examine the body", side: 'left' },
+            { actionId: 'examine_desk', x: 84.15, y: 73.5, w: 9.96, h: 28, label: "Search the desk", side: 'left' },
             { actionId: 'examine_books', x: 26.27, y: 40.62, w: 10.09, h: 77.34, label: "Examine the bookshelf", side: 'right' },
             { actionId: 'examine_fireplace', x: 10.55, y: 54.59, w: 21.09, h: 79.88, label: "Examine the fireplace", side: 'right' }
         ],
