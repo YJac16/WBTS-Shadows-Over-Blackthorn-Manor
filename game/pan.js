@@ -33,6 +33,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     let lo = 0;          // tightest allowed offsets (the world edges, or less when limits apply)
     let hi = 0;
     let limitFn = null;
+    let startBias = 0.5; // where in the allowed range a fresh view opens: 0 = right-most view, 1 = left-most view
     let worldW = 0;
     let worldH = 0;
 
@@ -91,7 +92,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
                 if (nlo <= nhi) { lo = nlo; hi = nhi; }
             }
         }
-        x = keepPosition && minX !== 0 ? clamp(ratio * minX) : (lo + hi) / 2;
+        x = keepPosition && minX !== 0 ? clamp(ratio * minX) : lo + (hi - lo) * startBias;
         apply();
     }
 
@@ -112,6 +113,10 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     function setLimits(fn) {
         limitFn = typeof fn === 'function' ? fn : null;
         layout({ keepPosition: true });
+    }
+
+    function setStartBias(b) {
+        startBias = typeof b === 'number' ? Math.min(1, Math.max(0, b)) : 0.5;
     }
 
     function reset() {
@@ -259,6 +264,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         setAnchorY,
         setAspect,
         setLimits,
+        setStartBias,
         panBy,
         get x() { return x; },
         get min() { return minX; },

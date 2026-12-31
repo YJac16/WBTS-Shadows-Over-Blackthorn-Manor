@@ -11,7 +11,7 @@
  */
 
 import { createPan } from './pan.js';
-import { renderHotspots, roomConfig, figureAnchor, figureSpots, shortNavLabel } from './hotspots.js';
+import { renderHotspots, roomConfig, figureAnchor, figureSpots, shortNavLabel, layoutBubbles } from './hotspots.js';
 
 const DEFAULT_ANCHOR_Y = 0.45;
 const BUBBLE_ROOM_PX = 36;
@@ -137,11 +137,13 @@ export function initLandscape() {
 
     // A figure's real width is only known once its art has loaded: recompute the swipe limits then
     if (layerEl) layerEl.addEventListener('figure-ready', () => pan.layout({ keepPosition: true }));
+    window.addEventListener('resize', () => requestAnimationFrame(() => layoutBubbles(layerEl)));
 
     if (imageEl) {
         imageEl.addEventListener('load', () => {
             if (imageEl.naturalWidth && imageEl.naturalHeight) {
                 pan.setAspect(imageEl.naturalWidth / imageEl.naturalHeight);
+                layoutBubbles(layerEl);
             }
         });
     }
@@ -184,6 +186,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
         if (key !== lastRoomId) {
             const cfg = roomConfig(roomId);
             pan.setAnchorY(framing || (cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y));
+            pan.setStartBias(cfg && typeof cfg.startBias === 'number' ? cfg.startBias : 0.41);
             needReset = true; // done once the room buttons are in place (their width limits the pan)
             lastRoomId = key;
         }

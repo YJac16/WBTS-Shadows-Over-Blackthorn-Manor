@@ -18,7 +18,7 @@
 import { getRandomScenario } from './scenarios.js';
 import { randomizeWeaponLocations } from './weapons.js';
 import { randomizeCharacterLocations } from './scenes.js';
-import { getSuspectBoard } from './deduction.js';
+import { getSuspectBoard, failedConfronts } from './deduction.js';
 import { validateScenarioInitialization, validateReplayIntegrity, logDebugInfo, validateAccusationPrerequisites, isWeaponValidForScenario } from './validation.js';
 
 export const gameState = {
@@ -107,6 +107,7 @@ function applyLegacyAccessors() {
  * Randomly selects scenario, weapon slots, and character rooms
  */
 export function resetGameState() {
+    failedConfronts.clear();
     gameState.activeScenario = getRandomScenario();
     gameState.weaponLocations = randomizeWeaponLocations(gameState.activeScenario?.id || null);
     gameState.characterLocations = randomizeCharacterLocations();
@@ -220,6 +221,14 @@ export function increaseSuspicion(amount = 10, reason = 'unknown') {
     }
     
     gameState.suspicionLevel = Math.min(gameState.maxSuspicion, gameState.suspicionLevel + amount);
+
+    // Reaching the limit means the killer has noticed you: same ending as running out of time
+    if (gameState.suspicionLevel >= gameState.maxSuspicion && !gameState.gameOver && gameState.activeScenario
+        && !reason.includes('accusation')) {
+        gameState.gameOver = true;
+        gameState.phase = 'ending';
+        gameState.ending = 'timeout';
+    }
 }
 
 /**

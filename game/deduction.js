@@ -16,6 +16,9 @@
 
 import { gameState } from './state.js';
 
+/** Confrontation misses already warned about (suspect|clue). The first miss is a free hint. */
+export const failedConfronts = new Set();
+
 export const NEEDED_MOTIVE = 2;
 export const NEEDED_OPPORTUNITY = 2;
 
@@ -171,6 +174,7 @@ export const HERRINGS = {
             source: { object: 'kettle' },
             title: 'Eleanor\'s Teacup',
             text: 'A cup beside the kettle bears Eleanor\'s monogram. She made the household\'s tea that evening.',
+            explainNote: 'Eleanor says she makes the household\'s tea every night, a habit Lydia can confirm. The monogrammed cup proves nothing.',
             explain: '"I make tea for everyone, every night," Eleanor says wearily. "Ask Lydia. It was the one thing I could still do in this house."'
         }
     },
@@ -192,6 +196,7 @@ export const HERRINGS = {
             source: { object: 'fireplace' },
             title: 'A Cigar Stub',
             text: 'A cigar stub in the study fireplace, the same brand Victor smokes.',
+            explainNote: 'Victor says he smoked that cigar at nine and was in the library with Dr. Whitlock until well past ten, so the stub in the study fireplace proves nothing.',
             explain: '"I smoked that at nine, before the study went quiet," Victor says. "I was in the library with Whitlock until well past ten."'
         }
     },
@@ -213,6 +218,7 @@ export const HERRINGS = {
             source: { object: 'window' },
             title: 'Muddy Boot Prints',
             text: 'Muddy prints below the servants\' window lead toward the house, the same hobnailed boots Thomas wears.',
+            explainNote: 'Thomas says he came in to dry off when the storm broke and never went near the study. The muddy prints prove nothing.',
             explain: '"I came in to dry off when the storm broke," Thomas says. "I never went near the study. Ask anyone who was in the kitchen."'
         }
     },
@@ -234,6 +240,7 @@ export const HERRINGS = {
             source: { object: 'bookshelf' },
             title: 'The Doctor\'s Book',
             text: 'A medical text with Dr. Whitlock\'s bookplate lies open in the study, as if read there that evening.',
+            explainNote: 'Dr. Whitlock says Charles lent him the book a week ago and he returned it at dinner. He was in the library until he was called. The book proves nothing.',
             explain: '"Charles lent it to me last week and I returned it at dinner," Whitlock says. "I was in the library until they called for me."'
         }
     },
@@ -255,6 +262,7 @@ export const HERRINGS = {
             source: { object: 'desk' },
             title: 'A Serving Tray',
             text: 'A serving tray with two cups sits beside the study desk, the kind Lydia carries.',
+            explainNote: 'Lydia says she left the tray at nine and went straight back to the kitchen, and that Eleanor will say the same. The tray proves nothing.',
             explain: '"I left it there at nine and went straight back to the kitchen," Lydia says. "Eleanor will tell you the same."'
         }
     }
@@ -349,9 +357,7 @@ export function confront(suspectId, clueId) {
             if (discovered(clearId)) {
                 return { outcome: 'repeat', reply: 'They have already explained that.', newClues };
             }
-            const text = herring.clear
-                ? herring.clear.text
-                : `${HERRING_NAMES[suspectId]} explained this away: ${stripQuotes(herring.explain)}`;
+            const text = herring.clear ? herring.clear.text : herring.explainNote;
             newClues.push({
                 id: clearId,
                 title: herring.clear ? herring.clear.title : `Explained: ${herring.title}`,
@@ -361,6 +367,10 @@ export function confront(suspectId, clueId) {
         }
     }
 
+    // Logically valid evidence that does not unlock anything new
+    const valid = validEvidence(suspectId, clueId, s);
+    if (valid) return { outcome: 'valid', reply: valid.reply, newClues: valid.newClues };
+
     return {
         outcome: 'nothing',
         reply: '"I don\'t see what that has to do with me," they say, unmoved.',
@@ -368,13 +378,42 @@ export function confront(suspectId, clueId) {
     };
 }
 
+/**
+ * Evidence that is logically sound against something a suspect said, even when it does not
+ * open a motive or opportunity piece. The autopsy kills any "accident" or "he fell" story; a
+ * found weapon that matches the wounds shuts down "it could not have been a weapon".
+ */
+const STORY_CLAIMS = {
+    gardener_blunt: {
+        thomas: {
+            clue: 'body_examination',
+            id: 'thomas_fall_story',
+            title: 'Thomas Drops the "Fall" Story',
+            text: 'Shown the autopsy, Thomas stopped insisting that Charles fell. A fall does not do that to a skull, and he knows it.',
+            reply: 'Thomas looks at the report for a long moment. "Then it was no fall," he says quietly. "I only repeated what I heard."'
+        }
+    }
+};
+
+function validEvidence(suspectId, clueId, scenarioObj) {
+    const claim = STORY_CLAIMS[scenarioObj.id] && STORY_CLAIMS[scenarioObj.id][suspectId];
+    if (claim && claim.clue === clueId) {
+        if (discovered(claim.id)) return { reply: 'He has already given up that story.', newClues: [] };
+        return { reply: claim.reply, newClues: [{ id: claim.id, title: claim.title, text: claim.text }] };
+    }
+    if (clueId === 'body_examination') {
+        return { reply: '"No accident, then," they say after a pause. "I will not argue with a physician\'s report."', newClues: [] };
+    }
+    if (/^weapon_/.test(clueId)) {
+        return { reply: 'They study the weapon and give nothing away. "Plenty of things in this house could do that," they say.', newClues: [] };
+    }
+    return null;
+}
+
 const HERRING_NAMES = {
     eleanor: 'Eleanor', victor: 'Victor', thomas: 'Thomas', doctor: 'Dr. Whitlock', lydia: 'Lydia'
 };
 
-function stripQuotes(text) {
-    return String(text).replace(/^["“]/, '').replace(/["”]$/, '');
-}
 
 /**
  * Journal board for one suspect.
@@ -446,5 +485,5 @@ export function migrateLegacyEvidence(known, culprit) {
 
 /** Clues a player can present: everything in the journal except weapon finds and the autopsy. */
 export function getConfrontableClues() {
-    return gameState.journalEntries.filter((e) => !/^weapon_/.test(e.id) && !/^legacy_/.test(e.id));
+    return gameState.journalEntries.filter((e) => !/^legacy_/.test(e.id));
 }

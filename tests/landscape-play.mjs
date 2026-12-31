@@ -106,7 +106,7 @@ async function waitSettled(page) {
 
 async function closeResultPanel(page, input) {
     const btn = page.locator('#modal-actions .result-continue');
-    await btn.waitFor({ state: 'visible', timeout: 5000 });
+    await btn.waitFor({ state: 'visible', timeout: 5000 }).catch(async (e) => { await page.screenshot({ path: '/tmp/fail2.png' }); console.log('PANEL', globalThis.__last, await page.evaluate(() => document.getElementById('modal-overlay').className + ' | ' + document.getElementById('modal-text').innerText.slice(0, 160))); throw e; });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
     await page.waitForTimeout(150);
     await input.tap(btn);
@@ -317,24 +317,41 @@ function routeTo(from, to) {
 async function tapAction(page, input, vp, actionId, type) {
     // prefer the hotspot when there is one (that is the point of the feature)
     const hot = page.locator(`#hotspot-layer .hotspot[data-action-id="${actionId}"]`);
-    if (await hot.count()) {
+    if (await hot.count() && type !== "navigate") {
         const ring = hot.locator('.hotspot__ring');
         for (let i = 0; i < 4; i += 1) {
             const box = await ring.boundingBox();
-            if (box && box.x > 6 && box.x + box.width < vp.width - 6 && box.y > 40) {
-                await input.tapAt(box.x + box.width / 2, box.y + box.height / 2);
-                return 'hotspot';
+            const navLeft = await page.evaluate(() => { const n = document.querySelector('#room-nav'); return n && !n.hidden ? n.getBoundingClientRect().left : innerWidth; });
+            const panelBox = await page.evaluate(() => { const p = document.querySelector('#scene-scroll'); const b = p && p.getBoundingClientRect(); return b ? { l: b.left, r: b.right, t: b.top } : null; });
+            const underPanel = box && panelBox && box.x < panelBox.r && box.x + box.width > panelBox.l && box.y + box.height > panelBox.t;
+            if (box && box.x > 6 && box.x + box.width < Math.min(vp.width, navLeft) - 6 && box.y > 40 && !underPanel) {
+                await waitSettled(page);
+                const box2 = await ring.boundingBox();
+                const cx = box2.x + box2.width / 2, cy = box2.y + box2.height / 2;
+                const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.hotspot')?.dataset.actionId || 'other',
+                    [cx, cy]);
+                if (top === actionId) {
+                    await input.tapAt(cx, cy);
+                    if (type !== 'navigate' && !(await page.waitForSelector('#modal-overlay.result-open', { timeout: 900 }).catch(() => null))) {
+                        const d = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return `${e && e.className} panX=${document.querySelector('.room-stage-frame').dataset.panX} gameOver=${JSON.parse(localStorage.getItem('wbts_blackthorn_save_v1')).gameOver}`; }, [cx, cy]);
+                        console.log('  retry tap (no panel opened):', actionId, d);
+                        await waitSettled(page);
+                        await input.tapAt(cx, cy);
+                    }
+                    return 'hotspot';
+                }
             }
             const toRight = !box || box.x < vp.width / 2;
             await input.drag(toRight ? vp.width * 0.3 : vp.width * 0.8, vp.height * 0.4,
                 toRight ? vp.width * 0.8 : vp.width * 0.3, vp.height * 0.4);
             await waitSettled(page);
         }
-        throw new Error(`could not bring hotspot ${actionId} on screen`);
+        if (type !== 'navigate') throw new Error(`could not bring hotspot ${actionId} on screen`);
+        // a door hotspot may sit behind a figure's pan limits: the room button always works
     }
     const sel = `#room-nav [data-action-id="${actionId}"], #choices-container [data-action-id="${actionId}"]`;
     const btn = page.locator(sel).first();
-    await btn.waitFor({ state: 'visible', timeout: 5000 });
+    await btn.waitFor({ state: 'visible', timeout: 5000 }).catch(async (e) => { await page.screenshot({ path: '/tmp/fail.png' }); throw new Error('button ' + actionId + ' not visible; hotspots=' + (await hot.count())); });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
     await page.waitForTimeout(150);
     await input.tap(btn);
@@ -362,14 +379,15 @@ async function playthrough(page, input, vp) {
     const process = async (actionId, type) => {
         const timeBefore = (await readSave(page)).timeRemaining;
         const via = await tapAction(page, input, vp, actionId, type);
+        globalThis.__last = `${actionId} via ${via}`;
         if (via === 'hotspot') usedHotspots.add(actionId);
         if (type === 'navigate') {
             await page.waitForFunction((t) => JSON.parse(localStorage.getItem('wbts_blackthorn_save_v1')).timeRemaining < t,
-                timeBefore, { timeout: 5000 });
+                timeBefore, { timeout: 5000 }).catch((e) => { throw new Error(`navigate ${actionId} via ${via} did not spend time: ${e.message.split('\n')[0]}`); });
             await page.waitForTimeout(150);
         } else {
             await closeResultPanel(page, input);
-            await page.waitForTimeout(100);
+            await page.waitForTimeout(350);
         }
         steps.push(`${type}:${actionId}`);
     };

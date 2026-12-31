@@ -362,19 +362,25 @@ function escapeHtml(text) {
     return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-/** Per-suspect case progress: what still stands for motive and opportunity. */
+/**
+ * Per-suspect leads: what you have found that points at each person, motive and opportunity.
+ * Deliberately shows no targets and no verdict. Every suspect you have met is listed in the same
+ * order, and cleared items are struck through, so the board never says who did it.
+ */
 function suspectBoardHTML() {
     const rows = Object.values(suspects).map((suspect) => {
         const board = getSuspectBoard(suspect.id);
+        const met = gameState.knownCharacters[suspect.id]?.unlocked;
         const hasItems = board.motive.items.length + board.opportunity.items.length > 0;
-        if (!hasItems && !gameState.interrogatedSuspects.has(suspect.id)) return '';
+        if (!hasItems && !met) return '';
         const list = (kind, label) => {
             const b = board[kind];
             const items = b.items.map((i) => `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`).join('');
-            return `<div class="board-kind"><span class="board-label">${label}</span> <span class="board-count" data-count="${b.count}">${Math.min(b.count, b.needed)}/${b.needed}</span>${items ? `<ul>${items}</ul>` : ''}</div>`;
+            const n = b.count;
+            return `<div class="board-kind"><span class="board-label">${label}</span> <span class="board-count">${n === 0 ? 'no leads yet' : n === 1 ? '1 lead' : `${n} leads`}</span>${items ? `<ul>${items}</ul>` : ''}</div>`;
         };
-        return `<div class="board-row ${board.caseReady ? 'case-ready' : ''}" data-board-suspect="${suspect.id}">
-            <div class="board-name">${escapeHtml(suspect.name)}${board.caseReady ? ' <span class="board-badge">Case ready</span>' : ''}</div>
+        return `<div class="board-row" data-board-suspect="${suspect.id}">
+            <div class="board-name">${escapeHtml(suspect.name)}</div>
             ${list('motive', 'Motive')}${list('opportunity', 'Opportunity')}
         </div>`;
     }).filter(Boolean).join('');
@@ -571,7 +577,7 @@ function updateProfilesSidebar() {
             const board = getSuspectBoard(suspect.id);
             [['motive', 'Motive'], ['opportunity', 'Opportunity']].forEach(([kind, label]) => {
                 if (board[kind].items.length === 0) return;
-                profileHTML += `<div class="profile-section"><h4>${label} (${Math.min(board[kind].count, board[kind].needed)}/${board[kind].needed})</h4><ul>`;
+                profileHTML += `<div class="profile-section"><h4>${label} (${board[kind].count} ${board[kind].count === 1 ? 'lead' : 'leads'})</h4><ul>`;
                 board[kind].items.forEach((i) => {
                     profileHTML += `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`;
                 });
@@ -1469,6 +1475,17 @@ function checkAccusationReady(onAccuse) {
  * Show examination result
  * @param {object} result - Result from examineObject()
  */
+/** Journal sections for clues found by this search (shown in the dialog as well as the Journal). */
+function newClueSections(result) {
+    const out = [];
+    const clue = result.clue;
+    if (clue && result.clueIsNew && clue.id !== 'body_examination') {
+        out.push({ heading: `Journal: ${clue.title}`, text: clue.text });
+    }
+    (result.extraClues || []).forEach((c) => out.push({ heading: `Journal: ${c.title}`, text: c.text }));
+    return out;
+}
+
 export function showExaminationResult(result) {
     if (!result) return;
     if (result.error) {
@@ -1517,6 +1534,7 @@ export function showExaminationResult(result) {
         if (result.description && result.description !== result.foundWeapon.description) {
             sections.push({ text: result.description });
         }
+        sections.push(...newClueSections(result));
         showResultPanel({
             kind: 'examination',
             image: getImagePath(imageKey) || null,
@@ -1533,13 +1551,12 @@ export function showExaminationResult(result) {
             image: getImagePath('object_portrait') || null,
             alt: 'Family Portrait',
             heading: name,
-            sections: [{ text: result.description }]
+            sections: [{ text: result.description }, ...newClueSections(result)]
         });
         return;
     }
 
-    const sections = [{ text: result.description }];
-    (result.extraClues || []).forEach((c) => sections.push({ heading: `Journal: ${c.title}`, text: c.text }));
+    const sections = [{ text: result.description }, ...newClueSections(result)];
     showResultPanel({
         kind: 'examination',
         heading: name,
@@ -1588,6 +1605,14 @@ function presentConversation({ suspect, portraitImage, sections, handlers }) {
     });
 }
 
+/** Open the confront picker straight from the room (free: no time, no suspicion). */
+export function showConfrontPicker(suspectId, handlers) {
+    const suspect = suspects[suspectId];
+    if (!suspect) return;
+    const portraitImage = suspectId === 'eleanor' ? getEleanorPortraitPath() : getImagePath(`portrait_${suspectId}`);
+    presentConfrontPicker({ suspect, portraitImage, handlers });
+}
+
 function presentConfrontPicker({ suspect, portraitImage, handlers }) {
     const clues = getConfrontableClues();
     showResultPanel({
@@ -1595,7 +1620,7 @@ function presentConfrontPicker({ suspect, portraitImage, handlers }) {
         image: portraitImage || null,
         alt: suspect.name || '',
         heading: `Confront ${suspect.name || ''}`,
-        sections: [{ text: 'Present a clue from your journal that contradicts what they have told you.' }],
+        sections: [{ text: 'Present a clue from your journal that contradicts what they have said. Evidence that does not fit gets a warning the first time; pushing it again raises suspicion.' }],
         choices: clues.map((c) => ({
             label: c.title,
             onClick: () => {

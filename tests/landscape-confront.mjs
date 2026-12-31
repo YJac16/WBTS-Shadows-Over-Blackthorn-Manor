@@ -73,8 +73,26 @@ await page.tap('#bottom-menu-toggle');
 await page.tap('.bottom-menu-item[data-panel="journal"]');
 await page.waitForSelector('#panel-content .board-row');
 const board = await page.locator(`#panel-content .board-row[data-board-suspect="${sc.culprit}"]`).innerText();
-assert.ok(/Motive/.test(board) && /Opportunity/.test(board) && /\d\/2/.test(board), 'journal shows motive/opportunity progress per suspect: ' + board);
+assert.ok(/Motive/.test(board) && /Opportunity/.test(board) && /lead/.test(board) && !/Case ready/i.test(board) && !/\d\/2/.test(board), 'journal shows motive/opportunity progress per suspect: ' + board);
 console.log('  journal board ok');
+// a search that finds a new clue shows it in the dialog, not only in the Journal
+await page.tap('#bottom-menu-toggle').catch(() => {});
+await page.evaluate(() => document.getElementById('panel-close')?.click());
+await page.waitForTimeout(200);
+await page.evaluate(() => document.querySelector('.hotspot[data-action-id="examine_portrait"]').click());
+await page.waitForSelector('#modal-overlay.result-open');
+const dlg = await page.locator('#modal-text').innerText();
+assert.ok(/Journal:/.test(dlg), 'the portrait dialog shows the clue it added to the journal: ' + dlg.slice(0, 120));
+await page.tap('#modal-actions .result-continue');
+console.log('  new clues shown in the examine dialog');
+// the free Confront action is offered next to the culprit and opens the picker without spending time
+const t0 = (await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE)).timeRemaining;
+await page.waitForSelector('#choices-container [data-action-type="confront"]', { state: 'attached' });
+await page.evaluate(() => document.querySelector('#choices-container [data-action-type="confront"]').click());
+await page.waitForSelector('.result-choice');
+const t1 = (await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE)).timeRemaining;
+assert.equal(t1, t0, 'opening Confront costs no time');
+console.log('  free Confront action ok');
 assert.deepEqual(errors, [], 'console is clean: ' + errors.join(' | '));
 await browser.close();
 console.log('Confront UI checks passed.');

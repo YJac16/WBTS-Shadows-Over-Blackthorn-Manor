@@ -28,7 +28,7 @@ const OBJECT_SLOTS = [
     { x: 43, y: 70 },
     { x: 49, y: 83 },
     { x: 72, y: 71 },
-    { x: 76, y: 84 }
+    { x: 73, y: 84 }
 ];
 
 function spotsFor(actionIds) {
@@ -41,11 +41,13 @@ export const ROOM_HOTSPOTS = {
     // Positions on the approved 3072x1024 Grand Hall panorama (percent of the image).
     // The portrait box is x 358-723, y 198-684 px: centre 17.59% across, 43.07% down.
     grandHall: {
-        anchorY: 1,
+        anchorY: 0.9,
+        startBias: 0.9, // open the view toward the left so the whole portrait is in frame
         objects: [
-            { actionId: 'examine_portrait', x: 17.59, y: 43.07 },
-            { actionId: 'examine_candelabra', x: 39.2, y: 55, side: 'left' },
-            { actionId: 'examine_staircase', x: 46, y: 62, side: 'left' }
+            // the ring covers the painted frame: 11.88% x 47.46% of the image around its centre
+            { actionId: 'examine_portrait', x: 17.59, y: 43.07, w: 11.88, h: 47.46, label: 'Family portrait', side: 'right' },
+            { actionId: 'examine_candelabra', x: 39.2, y: 55, label: 'Candelabra', side: 'left' },
+            { actionId: 'examine_staircase', x: 52, y: 68, label: 'Staircase', side: 'top' }
         ],
         talkSlots: []
     },
@@ -56,7 +58,19 @@ export const ROOM_HOTSPOTS = {
     eleanorRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_vanity', 'examine_letter', 'examine_wardrobe']), talkSlots: [] },
     marcusRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_papers', 'examine_briefcase', 'examine_trunk']), talkSlots: [] },
     garden: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_flower_beds', 'examine_bench', 'examine_fountain']), talkSlots: [] },
-    gardenShed: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_tools', 'examine_workbench', 'examine_potting_shelf']), talkSlots: [] },
+    // Positions on the approved 3072x1024 Garden Shed panorama. Tools: x 750-1240 tap (990, 370);
+    // door: x 2250-2620 tap (2400, 490). The door is also in the room buttons, so it stays reachable.
+    gardenShed: {
+        anchorY: 1,
+        startBias: 0.6, // the door sits just beyond the right edge: swipe, or use the Garden room button
+        objects: [
+            { actionId: 'examine_tools', x: 32.23, y: 36.13, side: 'right' },
+            { actionId: 'examine_workbench', x: 38, y: 66, side: 'right' },
+            { actionId: 'examine_potting_shelf', x: 22, y: 50, side: 'left' },
+            { actionId: 'go_garden', x: 78.13, y: 47.85, side: 'left' }
+        ],
+        talkSlots: []
+    },
     medicalRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_medical_bag', 'examine_medical_supplies', 'examine_instruments', 'examine_cot']), talkSlots: [] }
 };
 
@@ -69,16 +83,16 @@ export const ROOM_HOTSPOTS = {
  */
 export const ROOM_FIGURES = {
     // standing on the floor of the Grand Hall panorama (floor runs from about y 82% to the bottom edge)
-    grandHall:   { x: 55, y: 85, h: 38, anchorY: 0.95 },
-    study:       { x: 60, y: 90, h: 24, anchorY: 0.88 },
-    kitchen:     { x: 60, y: 90, h: 22, anchorY: 0.90 },
-    corridor:    { x: 60, y: 90, h: 22, anchorY: 0.85 },
-    servants:    { x: 60, y: 90, h: 21, anchorY: 0.85 },
-    medicalRoom: { x: 60, y: 90, h: 22, anchorY: 0.90 },
-    garden:      { x: 60, y: 90, h: 22, anchorY: 0.90 },
-    gardenShed:  { x: 60, y: 90, h: 22, anchorY: 0.90 },
-    eleanorRoom: { x: 60, y: 90, h: 22, anchorY: 0.85 },
-    marcusRoom:  { x: 60, y: 90, h: 22, anchorY: 0.88 }
+    grandHall:   { x: 47, y: 85, h: 50, anchorY: 0.95 },
+    study:       { x: 60, y: 90, h: 26, anchorY: 0.88 },
+    kitchen:     { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    corridor:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    servants:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    medicalRoom: { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    garden:      { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },
+    eleanorRoom: { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    marcusRoom:  { x: 60, y: 90, h: 26, anchorY: 0.88 }
 };
 const FIGURE_SPACING = 12; // percent of image width between people sharing a room
 const DEFAULT_FIGURE = { x: 60, y: 90, h: 22, anchorY: 0.85 };
@@ -150,8 +164,8 @@ export function resolveHotspots(roomId, actions) {
     const out = [];
 
     (cfg.objects || []).forEach((spot) => {
-        const action = actions.find((a) => a.id === spot.actionId && a.type === 'examine');
-        if (action) out.push({ action, x: spot.x, y: spot.y, kind: 'examine', side: spot.side || (spot.x > 62 ? 'left' : 'right') });
+        const action = actions.find((a) => a.id === spot.actionId && (a.type === 'examine' || a.type === 'navigate'));
+        if (action) out.push({ action, x: spot.x, y: spot.y, kind: action.type === 'navigate' ? 'door' : 'examine', box: spot.w && spot.h ? { w: spot.w, h: spot.h } : null, label: spot.label || null, side: spot.side || (spot.x > 62 ? 'left' : 'right') });
     });
 
     // One figure per person who is actually here (an existing "Talk to ..." action), and the
@@ -243,6 +257,19 @@ function placeBesideHead(layer, figureEl, button, figure) {
 }
 
 /**
+ * Re-seat every talk bubble beside its figure's head. The figure's pixel size depends on the
+ * picture's shape, which is only known once the room image has loaded (or after a resize).
+ */
+export function layoutBubbles(layer) {
+    if (!layer) return;
+    layer.querySelectorAll('.hotspot--talk').forEach((btn) => {
+        if (btn._bubble && btn._bubble.figureEl.dataset.art !== 'loading') {
+            placeBesideHead(layer, btn._bubble.figureEl, btn, btn._bubble.figure);
+        }
+    });
+}
+
+/**
  * Draw hotspot buttons into the layer. Returns the set of action ids they cover.
  * @param {HTMLElement} layer
  * @param {string} roomId
@@ -254,7 +281,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     layer.innerHTML = '';
     const covered = new Set();
 
-    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure, side }) => {
+    resolveHotspots(roomId, actions).forEach(({ action, x, y, kind, figure, side, box, label: labelText }) => {
         const figureEl = figure ? buildFigure(figure) : null;
         if (figureEl) layer.appendChild(figureEl);
         const button = document.createElement('button');
@@ -275,17 +302,24 @@ export function renderHotspots(layer, roomId, actions, onAction) {
 
         const label = document.createElement('span');
         label.className = 'hotspot__label';
-        if (kind === 'examine' && side === 'left') button.classList.add('hotspot--label-left'); // keep labels off the room buttons and each other
-        label.textContent = action.text;
+        if (kind !== 'talk' && side === 'left') button.classList.add('hotspot--label-left');
+        if (kind !== 'talk' && side === 'top') button.classList.add('hotspot--label-top'); // keep labels off the room buttons and each other
+        label.textContent = labelText || action.text; // aria-label keeps the full action text
+        if (box) {
+            button.classList.add('hotspot--box');
+            button.style.setProperty('--box-w', `${box.w}%`);
+            button.style.setProperty('--box-h', `${box.h}%`);
+        }
         button.appendChild(label);
 
         button.addEventListener('click', () => onAction(action, button));
         if (figureEl) {
             figureEl.addEventListener('click', () => button.click()); // tapping the person talks to them
+            button._bubble = { figureEl, figure };
             figureEl.addEventListener('figure-ready', () => placeBesideHead(layer, figureEl, button, figure), { once: true });
         }
         layer.appendChild(button);
-        covered.add(action.id);
+        if (kind !== 'door') covered.add(action.id); // a door hotspot keeps its room button too
     });
 
     return covered;

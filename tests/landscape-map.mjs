@@ -102,18 +102,19 @@ async function reach(room, withPerson) {
         const frame = vp.getBoundingClientRect();
         const rings = [...document.querySelectorAll('#hotspot-layer .hotspot--examine .hotspot__ring, #hotspot-layer .hotspot--talk .hotspot__ring')].map((r) => {
             const b = r.getBoundingClientRect();
-            return { id: r.closest('.hotspot').dataset.actionId, cx: b.left - w.left + b.width / 2 /* world px */, cy: b.top + b.height / 2, r: b.width / 2 };
+            return { id: r.closest('.hotspot').dataset.actionId, cx: b.left - w.left + b.width / 2 /* world px */, cy: b.top + b.height / 2, r: b.width / 2, ry: b.height / 2 };
         });
         const examine = document.querySelectorAll('#hotspot-layer .hotspot--examine').length;
-        const clear = (cxScreen, cy, r) => {
-            const hit = (box) => box && cxScreen + r > box.left && cxScreen - r < box.right && cy + r > box.top && cy - r < box.bottom;
-            return cxScreen - r >= 0 && cxScreen + r <= innerWidth && cy - r >= frame.top + 30 && !hit(panel) && !hit(nav) && !hit(bar);
+        const clear = (cxScreen, cy, r, ry) => {
+            const e = ry > 40 ? ry - 40 : ry; // big highlight boxes may tuck their rim under the panel
+            const hit = (box) => box && cxScreen + r > box.left && cxScreen - r < box.right && cy + e > box.top && cy - e < box.bottom;
+            return cxScreen - r >= 0 && cxScreen + r <= innerWidth && cy - ry >= frame.top - 14 && !hit(panel) && !hit(nav) && !hit(bar);
         };
         const unreachable = [];
         for (const ring of rings) {
             let ok = false;
-            for (let off = hi; off >= lo; off -= 4) if (clear(ring.cx + off, ring.cy, ring.r)) { ok = true; break; }
-            if (!ok) unreachable.push(ring.id);
+            for (let off = hi; off >= lo; off -= 4) if (clear(ring.cx + off, ring.cy, ring.r, ring.ry)) { ok = true; break; }
+            if (!ok) unreachable.push(ring.id + ' ' + JSON.stringify({ lo, hi, cx: Math.round(ring.cx), cy: Math.round(ring.cy), r: ring.r, ry: ring.ry, panel, nav, ft: frame.top }));
         }
         return { lo, hi, examine, total: rings.length, unreachable, min: Number(vp.dataset.panMin) };
     });

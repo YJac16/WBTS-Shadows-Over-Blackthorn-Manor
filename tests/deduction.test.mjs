@@ -83,8 +83,10 @@ for (const sid of IDS) {
   const cpiece = pieces.find(p => p.via.confront);
   ok(cpiece, sid + ' has a confront piece');
   ok(!gameState.discoveredClues.has(cpiece.id), sid + ': confront piece stays locked until confronted');
+  const susp0 = gameState.suspicionLevel;
   const miss = logic.confrontSuspect(culprit, 'body_examination');
-  ok(miss.outcome === 'nothing', sid + ': wrong evidence does nothing');
+  ok(gameState.suspicionLevel === susp0, sid + ': a valid or warned confront costs no suspicion');
+  ok(miss.outcome === 'hint' || miss.outcome === 'valid', sid + ': wrong evidence gives a free warning first (' + miss.outcome + ')');
   const hit = logic.confrontSuspect(culprit, cpiece.via.confront);
   ok(hit.outcome === 'contradiction' && gameState.discoveredClues.has(cpiece.id), sid + ': right evidence unlocks a new clue');
   ok(logic.confrontSuspect(culprit, cpiece.via.confront).outcome === 'repeat', sid + ': confronting twice gives nothing new');
@@ -168,6 +170,58 @@ for (const sid of IDS) {
   }
   gameState.autopsyUnlocked = false;
   ok(/\*\*[A-Z]/.test(scenes.getEnding('false').text), sid + ': no-autopsy ending has a bold label');
+}
+
+// New rules: evasive culprits, free confront action, valid evidence, suspicion limit, no verdict in the journal
+for (const sid of IDS) {
+  fresh(sid);
+  const s = gameState.activeScenario;
+  const bad = /didn't mean|I swear|my reasons|no choice|beyond anything|I did it|accident, I/i;
+  for (const who of Object.keys(scenes.suspects)) {
+    const d = (await import(ROOT + 'game/dialogue.js')).getBestDialogue(who);
+    ok(!bad.test(d.text), sid + ': ' + who + "'s first conversation is not self-incriminating");
+  }
+  const sus = () => gameState.suspicionLevel;
+  const t0 = gameState.timeRemaining;
+  talk(s.culprit);
+  const afterFirst = sus();
+  const tt = gameState.timeRemaining;
+  logic.interrogateSuspect(s.culprit);
+  ok(sus() === afterFirst, sid + ': talking again adds no suspicion');
+  // free confront action is offered where someone stands, once there is something in the journal
+  examine('body');
+  goTo(gameState.characterLocations[s.culprit]);
+  const acts = logic.getAvailableActions();
+  const ca = acts.find((a) => a.type === 'confront' && a.target === s.culprit);
+  ok(ca && ca.timeCost === 0, sid + ': a free Confront action is offered');
+  // autopsy is valid evidence against an accident story, for anyone, at no cost
+  const tBefore = gameState.timeRemaining, sBefore = sus();
+  const r = logic.confrontSuspect(s.culprit, 'body_examination');
+  ok(['valid', 'contradiction', 'explained', 'repeat'].includes(r.outcome) && gameState.timeRemaining === tBefore && sus() === sBefore, sid + ': autopsy is accepted as evidence, free');
+  // a second identical miss costs suspicion
+  const junk = 'family_portrait';
+  addClue(junk, 'Portrait', 'x');
+  const m1 = logic.confrontSuspect(s.culprit, junk), s1 = sus();
+  const m2 = logic.confrontSuspect(s.culprit, junk);
+  ok(m1.outcome === 'hint' && m2.outcome === 'nothing' && sus() === s1 + 2, sid + ': repeating a miss raises suspicion');
+}
+{
+  fresh('gardener_blunt');
+  examine('body');
+  const r = logic.confrontSuspect('thomas', 'body_examination');
+  ok(r.outcome === 'valid' && gameState.discoveredClues.has('thomas_fall_story'), 'the autopsy breaks Thomas\'s "he fell" story');
+}
+{
+  fresh('wife_poison');
+  gameState.suspicionLevel = 99;
+  examine('desk');
+  ok(gameState.gameOver && gameState.ending === 'timeout', 'suspicion 100 ends the game (timeout ending)');
+  fresh('wife_poison');
+  ok(!gameState.gameOver, 'a fresh game is not over');
+  // careful play stays well under the limit
+  examine('body'); examine('desk'); examine('vanity'); examine('medical_supplies'); examine('cabinet');
+  for (const who of Object.keys(scenes.suspects)) talk(who);
+  ok(gameState.suspicionLevel < 50, 'careful play stays well below the suspicion limit (' + gameState.suspicionLevel + ')');
 }
 
 restore();

@@ -15,7 +15,7 @@ import { getClueById } from './clues.js';
 import { getBestDialogue, updateProfileFromDialogue } from './dialogue.js';
 import { isWeaponInObject, getWeapon, migrateWeaponPlacements, isWeaponSlotAllowed, ALL_WEAPONS } from './weapons.js';
 import { isWeaponValidForScenario } from './validation.js';
-import { getObjectEvidence, getTalkEvidence, confront } from './deduction.js';
+import { getObjectEvidence, getTalkEvidence, confront, failedConfronts } from './deduction.js';
 
 /**
  * Navigate to a new location
@@ -89,7 +89,7 @@ export function examineObject(objectId) {
     }
     
     // Increase suspicion when examining objects (investigating raises suspicion)
-    increaseSuspicion(5, 'examine_object');
+    increaseSuspicion(2, 'examine_object');
     
     gameState.examinedObjects.add(objectId);
     
@@ -98,7 +98,7 @@ export function examineObject(objectId) {
     if (objectId === 'body' && gameState.activeScenario) {
         if (!gameState.autopsyUnlocked) {
             unlockAutopsy();
-            increaseSuspicion(10, 'examine_body');
+            increaseSuspicion(3, 'examine_body');
         }
         autopsyText = gameState.activeScenario.autopsyText || null;
     }
@@ -151,6 +151,7 @@ export function examineObject(objectId) {
     }
     
     // Add clue if object has one (from dynamic clue system)
+    const clueIsNew = Boolean(obj.clue) && !gameState.discoveredClues.has(obj.clue.id);
     if (obj.clue) {
         addClue(obj.clue.id, obj.clue.title, obj.clue.text);
     }
@@ -169,6 +170,7 @@ export function examineObject(objectId) {
         name: obj.name,
         description: obj.description,
         clue: obj.clue,
+        clueIsNew,
         extraClues,
         foundWeapon: foundWeapon,
         autopsyText: autopsyText
@@ -191,6 +193,7 @@ export function interrogateSuspect(suspectId) {
         return null; // Time ran out
     }
     
+    const firstTalk = !gameState.interrogatedSuspects.has(suspectId);
     gameState.interrogatedSuspects.add(suspectId);
     
     // Unlock character profile (validation: profiles hidden until interaction)
@@ -209,7 +212,7 @@ export function interrogateSuspect(suspectId) {
     }
     
     // Increase suspicion based on dialogue
-    if (dialogue.suspicionIncrease) {
+    if (dialogue.suspicionIncrease && firstTalk) {
         increaseSuspicion(dialogue.suspicionIncrease, `interrogate_${suspectId}`);
     }
     
@@ -244,8 +247,18 @@ export function confrontSuspect(suspectId, clueId) {
     if (!suspect || gameState.gameOver) return null;
     const result = confront(suspectId, clueId);
     result.newClues.forEach((c) => addClue(c.id, c.title, c.text));
-    if (result.outcome === 'nothing') increaseSuspicion(2, 'confront_miss');
-    if (result.outcome === 'contradiction') increaseSuspicion(5, 'confront_culprit');
+    if (result.outcome === 'nothing') {
+        // The first miss with a given clue is a free warning; repeating it costs suspicion
+        const key = `${suspectId}|${clueId}`;
+        if (!failedConfronts.has(key)) {
+            failedConfronts.add(key);
+            result.outcome = 'hint';
+            result.reply += ' (That does not seem to contradict anything they have said. Try evidence that clashes with their story; pushing the same point again will raise suspicion.)';
+        } else {
+            increaseSuspicion(2, 'confront_miss');
+        }
+    }
+    if (result.outcome === 'contradiction') increaseSuspicion(3, 'confront_culprit');
     return { ...result, suspect };
 }
 
@@ -317,6 +330,19 @@ export function getAvailableActions() {
         });
     });
     
+    // Confronting someone who is here is free: no time, no suspicion just to open the conversation
+    if (gameState.journalEntries.length > 0 && !gameState.gameOver) {
+        actions.filter((a) => a.type === 'interrogate').forEach((a) => {
+            actions.push({
+                type: 'confront',
+                id: `confront_${a.target}`,
+                target: a.target,
+                text: `Confront ${suspects[a.target]?.name || a.target} with evidence`,
+                timeCost: 0
+            });
+        });
+    }
+
     // Add accusation action if conditions are met
     if (canAccuse() && gameState.phase === 'investigation') {
         actions.push({

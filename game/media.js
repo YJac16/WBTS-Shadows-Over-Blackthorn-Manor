@@ -304,7 +304,7 @@ export function stopAllAudio() {
 /**
  * Landscape room backgrounds. One slot per room: drop the art in public/rooms/ and list it here
  * (see public/rooms/README.md). A room without an entry keeps its registry image (room_<id> above).
- * gardenShed has its own slot; until its art exists it reuses the Garden picture.
+ * gardenShed has its own slot (the Garden keeps its older picture).
  */
 export const ROOM_ART = {
     grandHall: { webp: '/rooms/grandHall.webp', jpg: '/rooms/grandHall.jpg' },
@@ -315,7 +315,7 @@ export const ROOM_ART = {
     eleanorRoom: null,
     marcusRoom: null,
     garden: null,
-    gardenShed: null,
+    gardenShed: { webp: '/rooms/gardenShed.webp', jpg: '/rooms/gardenShed.jpg' },
     medicalRoom: null
 };
 

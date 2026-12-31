@@ -911,10 +911,12 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
     max-width: none;
     user-select: none;
     -webkit-user-drag: none;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
-    /* the art is cropped at the waist: a short ground fade hides the straight edge */
-    -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
+    /* full-body art: feet stay solid. A contact shadow plus a subtle lift and rim keep figures
+       readable against dark rooms. */
+    filter: brightness(1.2) contrast(1.04)
+        drop-shadow(0 0 1.5px rgba(236, 222, 186, 0.7))
+        drop-shadow(0 0 9px rgba(236, 222, 186, 0.22))
+        drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
 }
 
 .figure--portrait {
@@ -996,4 +998,21 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
 .hotspot--label-left .hotspot__label {
     left: auto;
     right: calc(var(--ring-w) + 8px);
+}
+
+/* Box hotspots: the highlight covers a whole painted object (e.g. the family portrait frame) */
+.hotspot--box {
+    width: var(--box-w);
+    height: var(--box-h);
+    margin: 0;
+    transform: translate(-50%, -50%);
+}
+.hotspot--box .hotspot__ring { border-radius: 6px; }
+.hotspot--box .hotspot__label { left: calc(100% + 8px); }
+.hotspot--box.hotspot--label-left .hotspot__label { left: auto; right: calc(100% + 8px); }
+.hotspot--label-top .hotspot__label {
+    left: 50%;
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%);
 }

@@ -16,6 +16,7 @@ import {
     renderAccusationInterface,
     showExaminationResult,
     showInterrogationResult,
+    showConfrontPicker,
     captureResultPanelOpener,
     isResultPanelOpen,
     hideModal
@@ -175,7 +176,7 @@ function handleAction(action, sourceButton = null) {
     if (isResultPanelOpen()) {
         return;
     }
-    if (action.type === 'examine' || action.type === 'interrogate') {
+    if (action.type === 'examine' || action.type === 'interrogate' || action.type === 'confront') {
         captureResultPanelOpener(sourceButton);
     }
     
@@ -206,6 +207,20 @@ function handleAction(action, sourceButton = null) {
             break;
         }
             
+        case 'confront': {
+            // free: no time and no suspicion just to reopen the conversation
+            showConfrontPicker(action.target, {
+                onConfront: (suspectId, clueId) => {
+                    const outcome = confrontSuspect(suspectId, clueId);
+                    updateStats();
+                    saveGame();
+                    updateUI();
+                    return outcome;
+                }
+            });
+            break;
+        }
+
         case 'interrogate': {
             const interrogateResult = interrogateSuspect(action.target);
             updateStats();

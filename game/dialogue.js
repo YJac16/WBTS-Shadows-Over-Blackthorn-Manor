@@ -15,12 +15,13 @@ const BASE_OPENERS = {
     lydia: 'I was in the kitchen most of the evening. This is all so terrible.'
 };
 
+// Guarded, not guilty-sounding: a culprit's first conversation gives nothing away.
 const CULPRIT_CLOSERS = {
-    eleanor: 'I had my reasons, but I never wanted it to come to this.',
-    victor: 'Charles and I had our disagreements, but this... this is beyond anything I expected.',
-    thomas: 'I didn\'t mean for it to happen this way. It was an accident, I swear!',
-    doctor: 'I\'ve dedicated my life to medicine, but sometimes circumstances force difficult choices.',
-    lydia: 'I only wanted to keep my place here. He left me no choice — you have to understand.'
+    eleanor: 'I would rather not speak of private matters tonight. Ask what you must, and be quick about it.',
+    victor: 'I have said what I intend to say. Charles and I disagreed, as partners do, and that is all.',
+    thomas: 'I did my rounds as I always do. Ask anyone. I keep my head down and my hands busy.',
+    doctor: 'I will answer what is medically relevant. The rest is conjecture, and I do not deal in conjecture.',
+    lydia: 'I only want to do my work and keep my place. Please, I have nothing more to say.'
 };
 
 /**
@@ -28,7 +29,7 @@ const CULPRIT_CLOSERS = {
  */
 const DIALOGUE_LEADS = {
     wife_poison: {
-        eleanor: 'If you are looking for poison in this house, look carefully — but do not assume the widow poured it.',
+        eleanor: 'No one tells a widow anything in this house. I could not say how he died.',
         victor: 'Poison is a household weapon. A business quarrel ends with raised voices, not a silent cup.',
         thomas: 'Lady Eleanor made his drink that night. I remember because it was so unusual.',
         doctor: 'No struggle. No wounds. Only what he swallowed. He was poisoned — that much is medical fact.',
@@ -36,7 +37,7 @@ const DIALOGUE_LEADS = {
     },
     victor_sharp: {
         eleanor: 'Victor stormed out after shouting about the accounts. Charles meant to cut him off.',
-        victor: 'We argued numbers, nothing else. A letter opener is an office tool — not proof of murder.',
+        victor: 'We argued numbers, nothing else. I fail to see why my accounts matter tonight.',
         thomas: 'Shouting, then metal scraping. Then quiet. Something sharp was used in that room.',
         doctor: 'These are stab wounds from a slender blade — personal, not surgical. Find that blade.',
         lydia: 'Victor begged for one more day. Charles would not give it. That is when the shouting started.'
@@ -44,7 +45,7 @@ const DIALOGUE_LEADS = {
     gardener_blunt: {
         eleanor: 'Charles was going to dismiss staff. Thomas knew his place was next — fear makes people reckless.',
         victor: 'Thomas hovered by the study with something dark in his grip. Call it a tool if you like.',
-        thomas: 'The floor was wet. He fell. A heavy poker means nothing — accidents happen.',
+        thomas: 'The floor was wet in there. I heard he fell. These old study floors are treacherous in a storm.',
         doctor: 'The skull was struck from behind with force. A fall does not do this. Look for a heavy iron weapon.',
         lydia: 'Thomas stood outside the study holding something long. I told myself it was gardening work.'
     },
@@ -52,7 +53,7 @@ const DIALOGUE_LEADS = {
         eleanor: 'Charles kept papers about medical malpractice locked away. He was ready to expose someone.',
         victor: 'Whitlock\'s reputation was cracking. Charles said he would report it — no more covering up.',
         thomas: 'The doctor stayed alone with Charles after we left. Only a physician would make a cut that neat.',
-        doctor: 'Precision is my profession. That does not make every precise wound mine.',
+        doctor: 'I examined him as any physician would. The cause of death is a medical matter, not a parlour game.',
         lydia: 'He arrived early with his bag, calm as a house call. Looking back, that calm frightens me.'
     },
     maid_knife: {
@@ -60,7 +61,7 @@ const DIALOGUE_LEADS = {
         victor: 'A servant\'s secret can cut deep. Charles was angry about missing silver — and about Lydia.',
         thomas: 'She left the kitchen late, wiping her hands, crying. A kitchen knife was missing from the block.',
         doctor: 'These cuts are frantic and domestic — a kitchen blade, not a scalpel. Ask who works the kitchen.',
-        lydia: 'I serve meals. I do not steal. And I would never... I need you to believe me.'
+        lydia: 'I serve the meals and keep the kitchen. I was nowhere near the study tonight.'
     }
 };
 
@@ -93,12 +94,8 @@ export function getBestDialogue(suspectId) {
         text += ' ' + (CULPRIT_CLOSERS[suspectId] || '');
     }
 
-    let suspicionIncrease = 5;
-    if (isCulprit) {
-        suspicionIncrease = 15;
-    } else if (lead) {
-        suspicionIncrease = 8;
-    }
+    // The same for everyone: the meter must not tell you who the culprit is
+    const suspicionIncrease = 3;
 
     return {
         text: text.trim(),

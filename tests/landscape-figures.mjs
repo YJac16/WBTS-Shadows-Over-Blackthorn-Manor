@@ -74,7 +74,7 @@ for (const room of ROOMS) {
             }
         }
         assert.ok(f[0].h >= 60 && f[0].w >= 25, `${room}/${id}: figure has a sensible size (${Math.round(f[0].w)}x${Math.round(f[0].h)})`);
-        assert.ok(f[0].onFigure, `${room}/${id}: talk hotspot is on the figure`);
+        assert.ok(f[0].onFigure, `${room}/${id}: talk hotspot is on the figure ${JSON.stringify(f[0].rects)}`);
         if (room !== 'grandHall' && id !== 'eleanor') break; // full matrix only for the Grand Hall; one per other room
     }
 }
