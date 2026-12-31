@@ -1,0 +1,101 @@
+{
+  "room": "study",
+  "image": "rooms/study.jpg",
+  "version": "v2",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "blackthorne-comics/source-check/game/scenes.js study block (lines 34-47)",
+  "hotspots": [
+    {
+      "id": "go_hall",
+      "label": "Return to Grand Hall",
+      "type": "exit",
+      "painted": "closed oak panelled door with brass handle and warm light around the frame, back wall between the bookshelf and the left gothic window; moved off the right wall because the v1 door (x 2752-2986) sits under the landscape room-nav buttons, and a 250-300 px left shift would have covered the desk",
+      "box": [
+        1091,
+        152,
+        1316,
+        785
+      ],
+      "tap": [
+        1204,
+        470
+      ]
+    },
+    {
+      "id": "examine_body",
+      "object": "body",
+      "label": "Examine the body",
+      "painted": "no body painted (no-people rule); the leather chair pulled back and angled at the left front of the desk, the disturbed front of the desk with scattered papers, and the papers on the floor around the chair",
+      "box": [
+        1905,
+        498,
+        2415,
+        1016
+      ],
+      "tap": [
+        2045,
+        760
+      ]
+    },
+    {
+      "id": "examine_desk",
+      "object": "desk",
+      "label": "Search the desk",
+      "painted": "right pedestal drawers of the mahogany desk, below the overturned inkwell (lamp end of the desk)",
+      "box": [
+        2432,
+        600,
+        2738,
+        1010
+      ],
+      "tap": [
+        2585,
+        820
+      ]
+    },
+    {
+      "id": "examine_books",
+      "object": "bookshelf",
+      "label": "Examine the bookshelf",
+      "painted": "tall carved bookshelf of leather-bound books with candle sconce, left wall; edge detail lifted slightly",
+      "box": [
+        652,
+        20,
+        962,
+        812
+      ],
+      "tap": [
+        810,
+        420
+      ]
+    },
+    {
+      "id": "examine_fireplace",
+      "object": "fireplace",
+      "label": "Examine the fireplace",
+      "painted": "carved stone fireplace with low fire, mantel clock and candle, left wall",
+      "box": [
+        0,
+        150,
+        648,
+        968
+      ],
+      "tap": [
+        340,
+        700
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "open rug and floorboards in the centre. The relocated hall door (x 1091-1316) is on the back wall inside this x-range but the floor in front of it stays open. The pulled-back chair (about x 1852-2188) overlaps the right edge of the zone by about 190 px; the centre of the zone stays clear."
+  }
+}
