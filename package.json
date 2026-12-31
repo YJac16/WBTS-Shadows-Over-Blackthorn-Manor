@@ -10,10 +10,10 @@
     "start": "vite preview --port $PORT --host",
     "prebuild": "node scripts/prepare-assets.mjs",
     "prepare:comics": "node scripts/prepare-comics.mjs",
-    "test": "node --test tests/comic-map.test.mjs tests/landscape-manifest.test.mjs tests/weapon-placement.test.mjs && node tests/weapon-migration.test.mjs",
+    "test": "node --test tests/comic-map.test.mjs tests/landscape-manifest.test.mjs tests/weapon-placement.test.mjs && node tests/deduction.test.mjs && node tests/weapon-migration.test.mjs",
     "test:comic-end": "node tests/comic-continue-visible.mjs",
     "test:comic-session": "node tests/comic-session-reset.mjs",
-    "test:landscape": "node tests/landscape-play.mjs && node tests/landscape-layout.mjs && node tests/landscape-figures.mjs"
+    "test:landscape": "node tests/landscape-play.mjs && node tests/landscape-layout.mjs && node tests/landscape-figures.mjs && node tests/landscape-confront.mjs"
   },
   "devDependencies": {
     "vite": "^5.0.0"

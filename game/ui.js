@@ -8,6 +8,7 @@
 import { gameState, isWeaponConsistentWithAutopsy } from './state.js';
 import { getEnding, suspects } from './scenes.js';
 import { getCluesSupporting, getCluesContradicting } from './clues.js';
+import { getConfrontableClues, getSuspectBoard } from './deduction.js';
 import { getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
 
 // UI State
@@ -337,8 +338,38 @@ export function updateJournal() {
  * Update journal content element
  * @param {HTMLElement} container - Container element
  */
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+/** Per-suspect case progress: what still stands for motive and opportunity. */
+function suspectBoardHTML() {
+    const rows = Object.values(suspects).map((suspect) => {
+        const board = getSuspectBoard(suspect.id);
+        const hasItems = board.motive.items.length + board.opportunity.items.length > 0;
+        if (!hasItems && !gameState.interrogatedSuspects.has(suspect.id)) return '';
+        const list = (kind, label) => {
+            const b = board[kind];
+            const items = b.items.map((i) => `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`).join('');
+            return `<div class="board-kind"><span class="board-label">${label}</span> <span class="board-count" data-count="${b.count}">${Math.min(b.count, b.needed)}/${b.needed}</span>${items ? `<ul>${items}</ul>` : ''}</div>`;
+        };
+        return `<div class="board-row ${board.caseReady ? 'case-ready' : ''}" data-board-suspect="${suspect.id}">
+            <div class="board-name">${escapeHtml(suspect.name)}${board.caseReady ? ' <span class="board-badge">Case ready</span>' : ''}</div>
+            ${list('motive', 'Motive')}${list('opportunity', 'Opportunity')}
+        </div>`;
+    }).filter(Boolean).join('');
+    if (!rows) return '';
+    return `<div class="suspect-board"><h3 class="board-title">Suspects</h3>${rows}</div><h3 class="board-title">Clues</h3>`;
+}
+
 function updateJournalContent(container) {
     container.innerHTML = '';
+    const boardHTML = suspectBoardHTML();
+    if (boardHTML) {
+        const boardWrap = document.createElement('div');
+        boardWrap.innerHTML = boardHTML;
+        while (boardWrap.firstChild) container.appendChild(boardWrap.firstChild);
+    }
     
     if (gameState.journalEntries.length === 0) {
         container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No clues discovered yet.</p>';
@@ -473,20 +504,16 @@ function updateProfilesSidebar() {
             profileHTML += '</ul></div>';
         }
         
-        if (profile.motives && profile.motives.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Motive</h4><ul>';
-            profile.motives.forEach(motive => {
-                profileHTML += `<li>${motive}</li>`;
+        {
+            const board = getSuspectBoard(suspect.id);
+            [['motive', 'Motive'], ['opportunity', 'Opportunity']].forEach(([kind, label]) => {
+                if (board[kind].items.length === 0) return;
+                profileHTML += `<div class="profile-section"><h4>${label} (${Math.min(board[kind].count, board[kind].needed)}/${board[kind].needed})</h4><ul>`;
+                board[kind].items.forEach((i) => {
+                    profileHTML += `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`;
+                });
+                profileHTML += '</ul></div>';
             });
-            profileHTML += '</ul></div>';
-        }
-        
-        if (profile.opportunities && profile.opportunities.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Opportunity</h4><ul>';
-            profile.opportunities.forEach(opp => {
-                profileHTML += `<li>${opp}</li>`;
-            });
-            profileHTML += '</ul></div>';
         }
         
         if (profile.suspicious && profile.suspicious.length > 0) {
@@ -584,20 +611,16 @@ function renderProfilesPanel(container, suspectId = null) {
             profileHTML += '</ul></div>';
         }
         
-        if (profile.motives && profile.motives.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Motive</h4><ul>';
-            profile.motives.forEach(motive => {
-                profileHTML += `<li>${motive}</li>`;
+        {
+            const board = getSuspectBoard(suspect.id);
+            [['motive', 'Motive'], ['opportunity', 'Opportunity']].forEach(([kind, label]) => {
+                if (board[kind].items.length === 0) return;
+                profileHTML += `<div class="profile-section"><h4>${label} (${Math.min(board[kind].count, board[kind].needed)}/${board[kind].needed})</h4><ul>`;
+                board[kind].items.forEach((i) => {
+                    profileHTML += `<li class="${i.cleared ? 'cleared' : ''}">${escapeHtml(i.text)}${i.cleared ? ' <em>(cleared)</em>' : ''}</li>`;
+                });
+                profileHTML += '</ul></div>';
             });
-            profileHTML += '</ul></div>';
-        }
-        
-        if (profile.opportunities && profile.opportunities.length > 0) {
-            profileHTML += '<div class="profile-section"><h4>Opportunity</h4><ul>';
-            profile.opportunities.forEach(opp => {
-                profileHTML += `<li>${opp}</li>`;
-            });
-            profileHTML += '</ul></div>';
         }
         
         if (profile.suspicious && profile.suspicious.length > 0) {
@@ -904,7 +927,7 @@ function resetPanelScroll() {
  * @param {Array<{heading?: string, text: string, italic?: boolean}>} opts.sections
  * @param {string} opts.continueText
  */
-export function showResultPanel({ kind = 'examination', image = null, alt = '', heading = '', sections = [], continueText = 'Continue' } = {}) {
+export function showResultPanel({ kind = 'examination', image = null, alt = '', heading = '', sections = [], continueText = 'Continue', extraActions = [], choices = [] } = {}) {
     const overlay = document.getElementById('modal-overlay');
     const content = document.getElementById('modal-content');
     const text = document.getElementById('modal-text');
@@ -1002,7 +1025,29 @@ export function showResultPanel({ kind = 'examination', image = null, alt = '', 
         }
     }
 
+    if (choices.length > 0) {
+        const list = document.createElement('div');
+        list.className = 'result-choices';
+        choices.forEach((c) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'choice-button result-choice';
+            b.textContent = c.label;
+            b.addEventListener('click', c.onClick);
+            list.appendChild(b);
+        });
+        text.appendChild(list);
+    }
+
     actions.replaceChildren();
+    extraActions.forEach((a) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-button result-extra';
+        b.textContent = a.label;
+        b.addEventListener('click', a.onClick);
+        actions.appendChild(b);
+    });
     const continueButton = document.createElement('button');
     continueButton.type = 'button';
     continueButton.className = 'choice-button result-continue';
@@ -1422,10 +1467,12 @@ export function showExaminationResult(result) {
         return;
     }
 
+    const sections = [{ text: result.description }];
+    (result.extraClues || []).forEach((c) => sections.push({ heading: `Journal: ${c.title}`, text: c.text }));
     showResultPanel({
         kind: 'examination',
         heading: name,
-        sections: [{ text: result.description }]
+        sections
     });
 }
 
@@ -1433,7 +1480,7 @@ export function showExaminationResult(result) {
  * Show interrogation result with character image
  * @param {object} result - Result from interrogateSuspect()
  */
-export function showInterrogationResult(result) {
+export function showInterrogationResult(result, handlers = {}) {
     if (!result) {
         return;
     }
@@ -1449,12 +1496,46 @@ export function showInterrogationResult(result) {
         portraitImage = getImagePath(`portrait_${suspectId}`);
     }
 
+    const sections = [{ text: `"${dialogue.text}"` }];
+    (result.newEvidence || []).forEach((e) => sections.push({ heading: `Journal: ${e.title}`, text: e.text }));
+    presentConversation({ suspect, portraitImage, sections, handlers });
+}
+
+function presentConversation({ suspect, portraitImage, sections, handlers }) {
+    const clues = getConfrontableClues();
+    const extraActions = [];
+    if (handlers.onConfront && clues.length > 0) {
+        extraActions.push({ label: 'Confront with evidence', onClick: () => presentConfrontPicker({ suspect, portraitImage, handlers }) });
+    }
     showResultPanel({
         kind: 'conversation',
         image: portraitImage || null,
         alt: suspect.name || '',
         heading: suspect.name || '',
-        sections: [{ text: `"${dialogue.text}"` }]
+        sections,
+        extraActions
+    });
+}
+
+function presentConfrontPicker({ suspect, portraitImage, handlers }) {
+    const clues = getConfrontableClues();
+    showResultPanel({
+        kind: 'conversation',
+        image: portraitImage || null,
+        alt: suspect.name || '',
+        heading: `Confront ${suspect.name || ''}`,
+        sections: [{ text: 'Present a clue from your journal that contradicts what they have told you.' }],
+        choices: clues.map((c) => ({
+            label: c.title,
+            onClick: () => {
+                const outcome = handlers.onConfront(suspect.id, c.id);
+                if (!outcome) return;
+                const sections = [{ text: outcome.reply }];
+                outcome.newClues.forEach((n) => sections.push({ heading: `Journal: ${n.title}`, text: n.text }));
+                presentConversation({ suspect, portraitImage, sections, handlers });
+            }
+        })),
+        extraActions: [{ label: 'Back', onClick: () => presentConversation({ suspect, portraitImage, sections: [{ text: 'You hold your tongue for now.' }], handlers }) }]
     });
 }
 

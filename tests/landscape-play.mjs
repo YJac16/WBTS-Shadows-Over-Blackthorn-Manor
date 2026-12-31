@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { SCENARIOS } from '../game/scenarios.js';
 import { rooms } from '../game/scenes.js';
+import { CULPRIT_PIECES } from '../game/deduction.js';
 
 const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
 let chromium;
@@ -397,8 +398,9 @@ async function playthrough(page, input, vp) {
 
     const accuseBtn = page.locator('#choices-container [data-action-id="accuse"]');
     const evidenceReady = (sv) => {
-        const k = sv.knownCharacters?.[scenario.culprit];
-        return Boolean(k && k.motives?.length > 0 && k.opportunities?.length > 0);
+        // evidence is worked out: two motive and two opportunity pieces in the journal
+        const have = (kind) => CULPRIT_PIECES[scenario.id].filter((p) => p.kind === kind && sv.discoveredClues.includes(p.id)).length;
+        return have('motive') >= 2 && have('opportunity') >= 2;
     };
     let guard = 0;
     while (!((await accuseBtn.count()) && evidenceReady(await readSave(page))) && guard < 30) {

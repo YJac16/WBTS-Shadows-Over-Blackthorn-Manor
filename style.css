@@ -2336,3 +2336,19 @@ body.result-panel-locked #scene-scroll {
 @media (prefers-reduced-motion: reduce) {
     #scene-narrative.ending-scene .ending-more-cue { transition: none; }
 }
+
+/* Deduction: suspect board in the journal */
+.suspect-board { margin-bottom: 0.75rem; }
+.board-title { margin: 0.6rem 0 0.35rem; font-size: 0.95rem; letter-spacing: 0.06em; color: var(--text-soft); }
+.board-row { padding: 0.45rem 0.6rem; margin-bottom: 0.4rem; border: 1px solid var(--border-subtle); border-radius: 2px; background: rgba(20, 20, 20, 0.5); }
+.board-row.case-ready { border-color: rgba(201, 168, 106, 0.7); }
+.board-name { font-weight: 600; margin-bottom: 0.2rem; }
+.board-badge { margin-left: 0.4rem; padding: 0 0.4rem; font-size: 0.7rem; font-weight: 400; letter-spacing: 0.05em; color: #e9d9b4; border: 1px solid rgba(201, 168, 106, 0.7); border-radius: 999px; }
+.board-kind { font-size: 0.82rem; margin-top: 0.15rem; }
+.board-label { color: var(--text-muted); }
+.board-count { color: #e9d9b4; margin-left: 0.3rem; }
+.board-kind ul { margin: 0.15rem 0 0.2rem 1.1rem; padding: 0; }
+.board-kind li.cleared, .profile-section li.cleared { opacity: 0.6; text-decoration: line-through; }
+.board-kind li.cleared em, .profile-section li.cleared em { text-decoration: none; display: inline-block; }
+.result-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 0.6rem; }
+.result-choice { text-align: left; }

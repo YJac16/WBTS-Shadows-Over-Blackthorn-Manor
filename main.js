@@ -5,7 +5,7 @@
  */
 
 import { gameState } from './game/state.js';
-import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, getAccusationData, processAccusation } from './game/logic.js';
+import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, confrontSuspect, getAccusationData, processAccusation } from './game/logic.js';
 import {
     initUI,
     updateStats,
@@ -199,7 +199,15 @@ function handleAction(action, sourceButton = null) {
             const interrogateResult = interrogateSuspect(action.target);
             updateStats();
             if (interrogateResult) {
-                showInterrogationResult(interrogateResult);
+                showInterrogationResult(interrogateResult, {
+                    onConfront: (suspectId, clueId) => {
+                        const outcome = confrontSuspect(suspectId, clueId);
+                        updateStats();
+                        saveGame();
+                        updateUI();
+                        return outcome;
+                    }
+                });
                 saveGame();
                 updateUI();
             } else {

@@ -15,6 +15,7 @@ import { getClueById } from './clues.js';
 import { getBestDialogue, updateProfileFromDialogue } from './dialogue.js';
 import { isWeaponInObject, getWeapon, migrateWeaponPlacements, isWeaponSlotAllowed, ALL_WEAPONS } from './weapons.js';
 import { isWeaponValidForScenario } from './validation.js';
+import { getObjectEvidence, getTalkEvidence, confront } from './deduction.js';
 
 /**
  * Navigate to a new location
@@ -127,12 +128,22 @@ export function examineObject(objectId) {
     if (obj.clue) {
         addClue(obj.clue.id, obj.clue.title, obj.clue.text);
     }
+
+    // Red-herring evidence and the evidence that clears it (innocent suspects only)
+    const extraClues = [];
+    getObjectEvidence(objectId).forEach((e) => {
+        if (!gameState.discoveredClues.has(e.id)) {
+            addClue(e.id, e.title, e.text);
+            extraClues.push(e);
+        }
+    });
     
     return {
         objectId,
         name: obj.name,
         description: obj.description,
         clue: obj.clue,
+        extraClues,
         foundWeapon: foundWeapon,
         autopsyText: autopsyText
     };
@@ -176,16 +187,40 @@ export function interrogateSuspect(suspectId) {
         increaseSuspicion(dialogue.suspicionIncrease, `interrogate_${suspectId}`);
     }
     
-    // Update character profile from dialogue (adds motive/opportunity)
-    updateProfileFromDialogue(suspectId, dialogue);
+    // What this person tells you becomes journal evidence (only where it applies to this case)
+    const newEvidence = [];
+    getTalkEvidence(suspectId).forEach((e) => {
+        if (!gameState.discoveredClues.has(e.id)) {
+            addClue(e.id, e.title, e.text);
+            newEvidence.push(e);
+        }
+    });
     
     // Update character profile with dialogue text
     updateCharacterProfile(suspectId, dialogue.text, dialogue.suspicionIncrease > 10);
     
     return {
         suspect: suspect,
-        dialogue: dialogue
+        dialogue: dialogue,
+        newEvidence
     };
+}
+
+/**
+ * Confront a suspect with a clue from the journal. Free of time, but a wasted
+ * confrontation raises suspicion a little; pushing the culprit does too.
+ * @param {string} suspectId
+ * @param {string} clueId  id of a discovered journal clue
+ * @returns {{outcome:string, reply:string, newClues:object[], suspect:object}|null}
+ */
+export function confrontSuspect(suspectId, clueId) {
+    const suspect = suspects[suspectId];
+    if (!suspect || gameState.gameOver) return null;
+    const result = confront(suspectId, clueId);
+    result.newClues.forEach((c) => addClue(c.id, c.title, c.text));
+    if (result.outcome === 'nothing') increaseSuspicion(2, 'confront_miss');
+    if (result.outcome === 'contradiction') increaseSuspicion(5, 'confront_culprit');
+    return { ...result, suspect };
 }
 
 /**

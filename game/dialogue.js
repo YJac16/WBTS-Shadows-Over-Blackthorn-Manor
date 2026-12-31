@@ -107,53 +107,11 @@ export function getBestDialogue(suspectId) {
 }
 
 /**
- * Update character profile based on dialogue
- * Adds motive and opportunity clues when appropriate
- * @param {string} suspectId
- * @param {object} dialogue
+ * Previously granted the culprit's motive and opportunity automatically after one
+ * conversation. Evidence is now worked out in game/deduction.js (spread across rooms,
+ * statements and confrontations), so a conversation no longer hands it over.
+ * Kept as a no-op so existing callers keep working.
  */
-export function updateProfileFromDialogue(suspectId, dialogue) {
-    if (!gameState.activeScenario || !gameState.knownCharacters[suspectId]) {
-        return;
-    }
-
-    const scenario = gameState.activeScenario;
-    const isCulprit = suspectId === scenario.culprit;
-    const narrativeNote = scenario.narrativeNotes?.[suspectId] || '';
-    const lead = DIALOGUE_LEADS[scenario.id]?.[suspectId] || '';
-    const combined = `${narrativeNote} ${lead} ${dialogue?.text || ''}`;
-
-    if (isCulprit && !gameState.knownCharacters[suspectId].motives.includes(scenario.motive)) {
-        gameState.knownCharacters[suspectId].motives.push(scenario.motive);
-    }
-
-    const opportunityHints = /alone|prepared|drink|tray|study|dismiss|staff|bag|knife|shouting|hovering|theft|silver|scalpel|poker|poison|blade|accounts|malpractice/i;
-    const hasOpportunityHint = opportunityHints.test(combined) || isCulprit;
-
-    if (hasOpportunityHint) {
-        let opportunity;
-        if (suspectId === 'doctor') {
-            opportunity = 'Had medical access to the victim and was alone with him.';
-        } else if (suspectId === 'lydia') {
-            opportunity = 'Had free run of the kitchen and access to the study wing that evening.';
-        } else if (suspectId === 'eleanor') {
-            opportunity = 'Prepared Charles\'s drink and moved freely through the household.';
-        } else if (suspectId === 'victor') {
-            opportunity = 'Was alone with Charles during a private argument in the study.';
-        } else if (suspectId === 'thomas') {
-            opportunity = 'Was seen near the study with a heavy tool around the time of death.';
-        } else {
-            opportunity = 'Had access to the victim at the time of death.';
-        }
-
-        if (!gameState.knownCharacters[suspectId].opportunities.includes(opportunity)) {
-            gameState.knownCharacters[suspectId].opportunities.push(opportunity);
-        }
-    }
-
-    if (isCulprit && gameState.knownCharacters[suspectId].opportunities.length === 0) {
-        gameState.knownCharacters[suspectId].opportunities.push(
-            'Had access to the victim at the time of death.'
-        );
-    }
+export function updateProfileFromDialogue() {
+    // intentionally empty
 }

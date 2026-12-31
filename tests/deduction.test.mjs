@@ -1,0 +1,156 @@
+/**
+ * Deduction logic: motive/opportunity are evidence-gated, confront works, red herrings clear.
+ *   node tests/deduction.test.mjs
+ */
+import assert from 'node:assert/strict';
+
+const ROOT = process.env.GAME_ROOT || new URL('..', import.meta.url).pathname;
+const { gameState, resetGameState, addClue } = await import(ROOT + 'game/state.js');
+const logic = await import(ROOT + 'game/logic.js');
+const scenarios = await import(ROOT + 'game/scenarios.js');
+const scenes = await import(ROOT + 'game/scenes.js');
+const ded = await import(ROOT + 'game/deduction.js');
+const { migrateLegacyEvidence } = ded;
+
+const IDS = ['wife_poison', 'victor_sharp', 'gardener_blunt', 'doctor_precision', 'maid_knife'];
+const snap = JSON.parse(JSON.stringify(scenarios.SCENARIOS));
+function force(id) {
+  for (const k of Object.keys(scenarios.SCENARIOS)) {
+    for (const key of Object.keys(scenarios.SCENARIOS[k])) delete scenarios.SCENARIOS[k][key];
+    Object.assign(scenarios.SCENARIOS[k], JSON.parse(JSON.stringify(snap[id])));
+  }
+}
+function restore() {
+  for (const k of Object.keys(scenarios.SCENARIOS)) {
+    for (const key of Object.keys(scenarios.SCENARIOS[k])) delete scenarios.SCENARIOS[k][key];
+    Object.assign(scenarios.SCENARIOS[k], JSON.parse(JSON.stringify(snap[k])));
+  }
+}
+const graph = {};
+for (const [id, room] of Object.entries(scenes.rooms)) graph[id] = (room.actions || []).filter(a => a.location).map(a => a.location);
+function path(from, to) {
+  if (from === to) return [];
+  const prev = { [from]: null }; const q = [from];
+  while (q.length) {
+    const c = q.shift();
+    for (const n of graph[c] || []) {
+      if (n in prev) continue; prev[n] = c;
+      if (n === to) { const out = []; let x = to; while (x !== from) { out.unshift(x); x = prev[x]; } return out; }
+      q.push(n);
+    }
+  }
+  throw new Error('no path');
+}
+function goTo(room) { for (const s of path(gameState.currentLocation, room)) logic.navigateToLocation(s); }
+const objRoom = {};
+for (const [r, room] of Object.entries(scenes.rooms)) for (const a of room.actions || []) if (a.object) objRoom[a.object] = r;
+function examine(obj) { goTo(objRoom[obj]); return logic.examineObject(obj); }
+function talk(id) { goTo(gameState.characterLocations[id]); return logic.interrogateSuspect(id); }
+function fresh(id) { force(id); resetGameState(); gameState.timeRemaining = 500; gameState.maxTime = 500; }
+
+let checks = 0;
+const ok = (c, m) => { assert.ok(c, m); checks++; };
+
+for (const sid of IDS) {
+  fresh(sid);
+  const culprit = gameState.activeScenario.culprit;
+  const pieces = ded.culpritPieces();
+  ok(pieces.filter(p => p.kind === 'motive').length >= 3, sid + ' has >=3 motive pieces');
+  ok(pieces.filter(p => p.kind === 'opportunity').length >= 3, sid + ' has >=3 opportunity pieces');
+
+  // 1) a conversation with the culprit alone reveals NOTHING
+  talk(culprit);
+  let b = ded.getSuspectBoard(culprit);
+  ok(b.motive.count === 0 && b.opportunity.count === 0, sid + ': talking to the culprit alone reveals no motive/opportunity');
+  ok(!ded.hasCase(culprit), sid + ': no case yet');
+
+  // 2) pieces are in different rooms (not all reachable in a single room)
+  const rooms = new Set();
+  for (const p of pieces) {
+    if (p.via.clue) {
+      for (const [oid, o] of Object.entries(scenes.objects)) if (o.getClueId && o.getClueId() === p.via.clue) rooms.add(objRoom[oid]);
+    } else if (p.via.talk) rooms.add('talk:' + gameState.characterLocations[p.via.talk]);
+  }
+  ok(rooms.size >= 3, sid + ': evidence spread over 3+ places (' + [...rooms].join(',') + ')');
+
+  // 3) gather everything the world offers: examine every object, talk to everyone
+  for (const oid of Object.keys(objRoom)) examine(oid);
+  for (const who of Object.keys(scenes.suspects)) talk(who);
+  b = ded.getSuspectBoard(culprit);
+  ok(b.motive.count >= 2 && b.opportunity.count >= 2, sid + ': searching + talking builds a case (m' + b.motive.count + ' o' + b.opportunity.count + ')');
+
+  // 4) the confront piece is NOT available without confronting
+  const cpiece = pieces.find(p => p.via.confront);
+  ok(cpiece, sid + ' has a confront piece');
+  ok(!gameState.discoveredClues.has(cpiece.id), sid + ': confront piece stays locked until confronted');
+  const miss = logic.confrontSuspect(culprit, 'body_examination');
+  ok(miss.outcome === 'nothing', sid + ': wrong evidence does nothing');
+  const hit = logic.confrontSuspect(culprit, cpiece.via.confront);
+  ok(hit.outcome === 'contradiction' && gameState.discoveredClues.has(cpiece.id), sid + ': right evidence unlocks a new clue');
+  ok(logic.confrontSuspect(culprit, cpiece.via.confront).outcome === 'repeat', sid + ': confronting twice gives nothing new');
+
+  // 5) red herrings: found, count against the innocent, and clear
+  for (const sus of Object.keys(scenes.suspects).filter(s => s !== culprit)) {
+    const nb = ded.getSuspectBoard(sus);
+    ok(nb.motive.items.length === 1 && nb.opportunity.items.length === 1, sid + ': ' + sus + ' has a red-herring motive and opportunity once searched');
+    ok(nb.motive.count <= 1 && nb.opportunity.count <= 1, sid + ': ' + sus + ' can never reach 2 pieces (no false case)');
+    ok(!ded.hasCase(sus), sid + ': innocent ' + sus + ' never has a case');
+    const mh = ded.HERRINGS[sus].motive, oh = ded.HERRINGS[sus].opportunity;
+    const r1 = logic.confrontSuspect(sus, mh.id);
+    ok(r1.outcome === 'explained' || r1.outcome === 'repeat', sid + ': ' + sus + ' motive clears');
+    const r2 = logic.confrontSuspect(sus, oh.id);
+    ok(r2.outcome === 'explained' || r2.outcome === 'repeat', sid + ': ' + sus + ' opportunity clears');
+    const ab = ded.getSuspectBoard(sus);
+    ok(ab.motive.count === 0 && ab.opportunity.count === 0, sid + ': ' + sus + ' fully cleared');
+  }
+}
+
+// Endings keep their rules, fed by the new evidence
+for (const sid of IDS) {
+  const run = (prep) => {
+    fresh(sid);
+    const s = gameState.activeScenario;
+    prep(s);
+    return s;
+  };
+  // no evidence: right suspect + weapon after autopsy -> partial, not true
+  run((s) => {
+    examine('body');
+    gameState.foundWeapons.push(s.validWeapons[0]);
+    logic.processAccusation(s.culprit, s.validWeapons[0]);
+    assert.equal(gameState.ending, 'partial', sid + ' without evidence is partial'); checks++;
+  });
+  // full evidence: true
+  run((s) => {
+    examine('body');
+    for (const oid of Object.keys(objRoom)) examine(oid);
+    for (const who of Object.keys(scenes.suspects)) talk(who);
+    const cp = ded.culpritPieces().find(p => p.via.confront);
+    logic.confrontSuspect(s.culprit, cp.via.confront);
+    if (!gameState.foundWeapons.includes(s.validWeapons[0])) gameState.foundWeapons.push(s.validWeapons[0]);
+    logic.processAccusation(s.culprit, s.validWeapons[0]);
+    assert.equal(gameState.ending, 'true', sid + ' with evidence is true'); checks++;
+  });
+  // wrong suspect: false
+  run((s) => {
+    examine('body');
+    const other = Object.keys(scenes.suspects).find(x => x !== s.culprit);
+    gameState.foundWeapons.push(s.validWeapons[0]);
+    logic.processAccusation(other, s.validWeapons[0]);
+    assert.equal(gameState.ending, 'false', sid + ' wrong suspect is false'); checks++;
+  });
+}
+
+// Legacy saves keep credit
+fresh('wife_poison');
+{
+  const known = { eleanor: { motives: ['x'], opportunities: ['y'] } };
+  const ids = migrateLegacyEvidence(known, 'eleanor');
+  ids.forEach(i => addClue(i, 'legacy', 'legacy'));
+  const b = ded.getSuspectBoard('eleanor');
+  ok(b.motive.count >= 2 && b.opportunity.count >= 2, 'old saves keep their culprit credit');
+  ok(migrateLegacyEvidence({ eleanor: { motives: [], opportunities: [] } }, 'eleanor').length === 0, 'old saves without evidence get no credit');
+}
+
+restore();
+console.log('deduction checks passed:', checks);

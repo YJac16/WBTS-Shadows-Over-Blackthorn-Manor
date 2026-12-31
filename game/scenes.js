@@ -171,6 +171,7 @@ export const objects = {
             if (scenario.id === 'victor_sharp') return 'embezzlement_evidence';
             if (scenario.id === 'wife_poison') return 'new_will';
             if (scenario.id === 'maid_knife') return 'lydia_theft_note';
+            if (scenario.id === 'gardener_blunt') return 'staff_cuts_memo';
             return null;
         }
     },

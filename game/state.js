@@ -18,6 +18,7 @@
 import { getRandomScenario } from './scenarios.js';
 import { randomizeWeaponLocations } from './weapons.js';
 import { randomizeCharacterLocations } from './scenes.js';
+import { getSuspectBoard } from './deduction.js';
 import { validateScenarioInitialization, validateReplayIntegrity, logDebugInfo, validateAccusationPrerequisites, isWeaponValidForScenario } from './validation.js';
 
 export const gameState = {
@@ -25,8 +26,8 @@ export const gameState = {
     activeScenario: null,
     
     // Time system
-    timeRemaining: 30,
-    maxTime: 30,
+    timeRemaining: 45,
+    maxTime: 45,
     
     // Suspicion system
     suspicionLevel: 0,
@@ -113,8 +114,8 @@ export function resetGameState() {
     gameState.currentLocation = 'grandHall';
     gameState.phase = 'investigation';
     
-    gameState.timeRemaining = 30;
-    gameState.maxTime = 30;
+    gameState.timeRemaining = 45;
+    gameState.maxTime = 45;
     
     gameState.suspicionLevel = 0;
     
@@ -291,8 +292,10 @@ export function makeAccusation(suspect, weapon) {
     const weaponConsistent = isWeaponValidForScenario(weapon, gameState.activeScenario);
     
     // Check if player has discovered motive and opportunity for the suspect
-    const hasMotive = gameState.knownCharacters[suspect]?.motives?.length > 0;
-    const hasOpportunity = gameState.knownCharacters[suspect]?.opportunities?.length > 0;
+    // (worked out from evidence in game/deduction.js: two motive pieces and two opportunity pieces)
+    const board = getSuspectBoard(suspect);
+    const hasMotive = board.motive.count >= board.motive.needed;
+    const hasOpportunity = board.opportunity.count >= board.opportunity.needed;
     
     // Success requires: correct suspect, correct weapon, autopsy consistency, and evidence
     if (correctSuspect && correctWeapon && weaponConsistent && hasMotive && hasOpportunity) {
