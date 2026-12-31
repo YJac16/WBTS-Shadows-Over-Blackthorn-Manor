@@ -230,6 +230,9 @@ body.ls:not(.ending-active) #room-stage .location {
 body.ls:not(.ending-active) .room-stage-frame {
     position: absolute;
     inset: 0;
+    pointer-events: auto; /* the portrait phone rule (max-width 768px) sets none: landscape must take pans and taps */
+    touch-action: none;
+    z-index: auto;
     width: auto;
     height: auto;
     min-height: 0;
