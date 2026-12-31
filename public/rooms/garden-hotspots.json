@@ -1,0 +1,102 @@
+{
+  "room": "garden",
+  "image": "rooms/garden.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "blackthorne-comics/source-check/game/scenes.js garden block (lines 105-113); examine_flower_beds, examine_bench and examine_fountain from later playtest rooms.json garden UI",
+  "hotspots": [
+    {
+      "id": "go_hall",
+      "label": "Return to Grand Hall",
+      "type": "exit",
+      "painted": "arched oak garden door with warm lamps, at the top of the stone steps on the manor facade, left side",
+      "box": [
+        800,
+        350,
+        940,
+        575
+      ],
+      "tap": [
+        870,
+        470
+      ]
+    },
+    {
+      "id": "examine_flower_beds",
+      "object": "flower_beds",
+      "label": "Search the flower beds",
+      "painted": "hedged rose bed with white and red blooms in front of the manor steps, left of the terrace",
+      "box": [
+        470,
+        520,
+        900,
+        820
+      ],
+      "tap": [
+        680,
+        660
+      ]
+    },
+    {
+      "id": "examine_bench",
+      "object": "bench",
+      "label": "Check the garden bench",
+      "painted": "stone garden bench against the hedge, right of the manor steps and left of the fountain",
+      "box": [
+        1120,
+        520,
+        1330,
+        650
+      ],
+      "tap": [
+        1225,
+        585
+      ]
+    },
+    {
+      "id": "examine_fountain",
+      "object": "fountain",
+      "label": "Look at the fountain",
+      "painted": "tiered stone fountain in the paved court, centre, set back toward the hedge",
+      "box": [
+        1465,
+        385,
+        1775,
+        715
+      ],
+      "tap": [
+        1615,
+        560
+      ]
+    },
+    {
+      "id": "go_gardenShed",
+      "label": "Go to Garden Shed",
+      "type": "exit",
+      "painted": "wooden garden shed with plank door and two small warm lamps, right of the fountain",
+      "box": [
+        2035,
+        355,
+        2330,
+        650
+      ],
+      "tap": [
+        2180,
+        520
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "wet paved terrace. The fountain basin sits back in this zone, about x 1470-1770 and y 620-710; the paving in front of it, from about y 720 to the bottom, is open. A figure standing low in the centre is in front of the fountain."
+  },
+  "notes": "Night storm exterior. Manor facade on the left matches OP1 and the manor seen through the Shed v2 window. Shed is on the right. Nothing important at x 2780-3072: hedge, side path and bare trees. No people, text or UI.",
+  "version": "v1"
+}
