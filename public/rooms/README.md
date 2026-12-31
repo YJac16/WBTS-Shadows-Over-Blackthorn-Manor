@@ -130,3 +130,7 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2`:
 - `examine_bench` (optional new examine action): 1120,520,1330,650
 - `examine_fountain` (optional new examine action): 1465,385,1775,715
 - `go_gardenShed` (shed door, "Go to Garden Shed"): 2035,355,2330,650
+
+## Garden panorama (wired)
+`garden.webp/jpg` + `garden-hotspots.json`: hotspots converted in `PANORAMA_HOTSPOTS.garden` (go_hall, go_gardenShed and the
+flavour examines for the flower beds, bench and fountain). Figures stand on the paving in front of the fountain.

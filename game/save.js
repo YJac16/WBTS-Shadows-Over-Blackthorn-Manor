@@ -38,7 +38,8 @@ export function serializeGameState() {
         phase: gameState.phase,
         accusation: gameState.accusation,
         gameOver: gameState.gameOver,
-        ending: gameState.ending
+        ending: gameState.ending,
+        endingCause: gameState.endingCause
     };
 }
 

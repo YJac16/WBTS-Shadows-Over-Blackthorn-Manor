@@ -224,5 +224,34 @@ for (const sid of IDS) {
   ok(gameState.suspicionLevel < 50, 'careful play stays well below the suspicion limit (' + gameState.suspicionLevel + ')');
 }
 
+// Autopsy report (clue id 'autopsy') is valid evidence for everyone; hints are specific and vary
+for (const sid of IDS) {
+  fresh(sid);
+  const s = gameState.activeScenario;
+  examine('body');
+  logic.unlockAutopsyForTest?.();
+  addClue('autopsy', 'Autopsy Report', 'x');
+  for (const who of Object.keys(scenes.suspects)) {
+    const before = gameState.suspicionLevel;
+    const r = logic.confrontSuspect(who, 'autopsy');
+    ok(['valid', 'contradiction', 'explained', 'repeat'].includes(r.outcome) && gameState.suspicionLevel === before, sid + ': Autopsy Report is accepted by ' + who);
+  }
+  const junk = 'family_portrait_x';
+  addClue(junk, 'A smudge', 'nothing');
+  const seen = new Set();
+  for (const who of Object.keys(scenes.suspects)) {
+    const h1 = logic.confrontSuspect(who, junk);
+    ok(h1.outcome === 'hint' && !/does not seem to contradict/.test(h1.reply), sid + ': ' + who + ' gives a specific hint');
+    seen.add(h1.reply);
+  }
+  ok(seen.size === Object.keys(scenes.suspects).length, sid + ': hints differ per suspect');
+}
+{
+  fresh('wife_poison');
+  gameState.suspicionLevel = 99;
+  examine('desk');
+  ok(gameState.ending === 'timeout' && gameState.endingCause === 'suspicion', 'suspicion ending records its cause');
+}
+
 restore();
 console.log('deduction checks passed:', checks);

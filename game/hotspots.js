@@ -45,6 +45,17 @@ const LEGACY_HOTSPOTS = {
 
 /** Painted-panorama layouts, from the art team's hotspot JSON (boxes on 3072x1024, converted to percent). */
 const PANORAMA_HOTSPOTS = {
+    garden: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_hall', x: 28.32, y: 45.17, w: 4.56, h: 21.97, label: "Return to Grand Hall", side: 'right' },
+            { actionId: 'examine_flower_beds', x: 22.30, y: 65.43, w: 14.00, h: 29.30, label: "Search the flower beds", side: 'right' },
+            { actionId: 'examine_bench', x: 39.88, y: 57.13, w: 6.84, h: 12.70, label: "Check the garden bench", side: 'right' },
+            { actionId: 'examine_fountain', x: 52.73, y: 53.71, w: 10.09, h: 32.23, label: "Look at the fountain", side: 'top' },
+            { actionId: 'go_gardenShed', x: 71.04, y: 49.07, w: 9.60, h: 28.81, label: "Go to Garden Shed", side: 'left' }
+        ],
+        talkSlots: []
+    },
     study: {
         anchorY: 0.9,
         objects: [
@@ -119,7 +130,7 @@ export const ROOM_FIGURES = {
     corridor:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
     servants:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
     medicalRoom: { x: 60, y: 90, h: 26, anchorY: 0.90 },
-    garden:      { x: 60, y: 90, h: 26, anchorY: 0.90 },
+    garden:      { x: 50, y: 85, h: 50, anchorY: 0.95 },
     gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },
     eleanorRoom: { x: 60, y: 90, h: 26, anchorY: 0.85 },
     marcusRoom:  { x: 60, y: 90, h: 26, anchorY: 0.88 }
@@ -313,6 +324,15 @@ export function renderHotspots(layer, roomId, actions, onAction) {
     const covered = new Set();
 
     const spots = resolveHotspots(roomId, actions);
+    // The older 4:3 pictures are close-ups with no floor in them: lay a dark floor under the people
+    // so they stand on the floor rather than on a desk or a bench.
+    const floorFigure = !ROOM_ART[roomId] && spots.find((h) => h.figure);
+    if (floorFigure) {
+        const band = document.createElement('div');
+        band.className = 'floor-band';
+        band.style.top = `${floorFigure.figure.y - 12}%`;
+        layer.appendChild(band);
+    }
     const hasFigures = spots.some((h) => h.kind === 'talk');
     spots.forEach(({ action, x, y, kind, figure, side, box, label: labelText }) => {
         const figureEl = figure ? buildFigure(figure) : null;

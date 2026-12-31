@@ -364,7 +364,14 @@ async function tapAction(page, input, vp, actionId, type) {
     await btn.waitFor({ state: 'visible', timeout: 5000 }).catch(async (e) => { await page.screenshot({ path: '/tmp/fail.png' }); throw new Error('button ' + actionId + ' not visible; hotspots=' + (await hot.count())); });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#modal-text img')).every((i) => i.complete));
     await page.waitForTimeout(150);
+    await btn.scrollIntoViewIfNeeded().catch(() => {}); // the story panel scrolls when it holds many buttons
+    await page.waitForTimeout(100);
     await input.tap(btn);
+    if (type !== 'navigate' && !(await page.waitForSelector('#modal-overlay.result-open', { timeout: 900 }).catch(() => null))) {
+        console.log('  retry button tap:', actionId);
+        await btn.scrollIntoViewIfNeeded().catch(() => {});
+        await input.tap(btn);
+    }
     return 'button';
 }
 

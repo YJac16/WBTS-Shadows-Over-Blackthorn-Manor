@@ -25,6 +25,7 @@ let imageEl = null;
 let lastRoomId = null;
 let mq = null;
 let figuresNow = [];
+let userPanned = false;
 let roomNow = null;
 const currentRoomIdForPan = () => roomNow;
 let lastSync = null; // [roomId, actions, onAction] of the last syncLandscapeChoices call
@@ -109,6 +110,8 @@ export function initLandscape() {
         zoom: 1.6,
         aspect: 4 / 3,
         onEvent: (type) => {
+            if (type === 'move') { scheduleLabelFlip(); return; }
+            if (type === 'drag-start') userPanned = true;
             if (type === 'drag-start') document.body.classList.add('has-panned');
         }
     });
@@ -147,7 +150,7 @@ export function initLandscape() {
     });
 
     // A figure's real width is only known once its art has loaded: recompute the swipe limits then
-    if (layerEl) layerEl.addEventListener('figure-ready', () => pan.layout({ keepPosition: true }));
+    if (layerEl) layerEl.addEventListener('figure-ready', () => { pan.layout({ keepPosition: true }); autoFrame(); });
     window.addEventListener('resize', () => requestAnimationFrame(() => layoutBubbles(layerEl)));
 
     if (imageEl) {
@@ -155,6 +158,7 @@ export function initLandscape() {
             if (imageEl.naturalWidth && imageEl.naturalHeight) {
                 pan.setAspect(imageEl.naturalWidth / imageEl.naturalHeight);
                 layoutBubbles(layerEl);
+                autoFrame();
             }
         });
     }
@@ -185,6 +189,97 @@ export function initLandscape() {
  * Called by main.js right after renderChoices(). Rebuilds hotspots for the room,
  * relocates navigation buttons and hides choices that a hotspot already covers.
  */
+/**
+ * Keep every hotspot label whole: if a label would run off the screen edge or under the room buttons
+ * on its preferred side, show it on the other side (or above). Runs as the view moves.
+ */
+let flipQueued = false;
+function scheduleLabelFlip() {
+    if (flipQueued) return;
+    flipQueued = true;
+    requestAnimationFrame(() => { flipQueued = false; flipLabels(); });
+}
+function flipLabels() {
+    if (!layerEl || !isLandscapeLayout()) return;
+    const nav = document.getElementById('room-nav');
+    const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
+    const limitR = (nr && nr.width ? nr.left : window.innerWidth) - 4;
+    layerEl.querySelectorAll('.hotspot:not(.hotspot--talk)').forEach((btn) => {
+        const label = btn.querySelector('.hotspot__label');
+        const ring = btn.querySelector('.hotspot__ring');
+        if (ring && nr && nr.width) {
+            // a ring that has slid under the room buttons cannot be tapped: hide it rather than leave a ghost
+            const rb = ring.getBoundingClientRect();
+            const cx = rb.left + rb.width / 2, cy = rb.top + rb.height / 2;
+            const under = cx > nr.left - 6 && cy > nr.top - 6 && cy < nr.bottom + 6;
+            btn.style.visibility = under ? 'hidden' : '';
+            if (under) return;
+        } else if (btn.style.visibility) {
+            btn.style.visibility = '';
+        }
+        if (!label) return;
+        if (btn.dataset.sideWanted === undefined) {
+            btn.dataset.sideWanted = btn.classList.contains('hotspot--label-top') ? 'top' : btn.classList.contains('hotspot--label-left') ? 'left' : 'right';
+        }
+        const wanted = btn.dataset.sideWanted;
+        const fits = (r) => r.left >= 4 && r.right <= limitR;
+        const apply = (side) => {
+            btn.classList.toggle('hotspot--label-left', side === 'left');
+            btn.classList.toggle('hotspot--label-top', side === 'top');
+        };
+        const order = wanted === 'left' ? ['left', 'right', 'top'] : wanted === 'top' ? ['top', 'right', 'left'] : ['right', 'left', 'top'];
+        for (const side of order) {
+            apply(side);
+            if (fits(label.getBoundingClientRect())) return;
+        }
+        apply(wanted);
+    });
+}
+
+/**
+ * Choose the opening view that leaves the most hotspots and faces clear of the story panel and the
+ * room buttons. Runs when a room opens and again as its art and figures load, until the player pans.
+ */
+function autoFrame() {
+    if (!pan || !isLandscapeLayout() || userPanned) return;
+    const panel = document.getElementById('scene-scroll');
+    const nav = document.getElementById('room-nav');
+    const pr = panel && panel.offsetParent !== null ? panel.getBoundingClientRect() : null;
+    const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
+    const vw = window.innerWidth;
+    const targets = [];
+    document.querySelectorAll('#hotspot-layer .hotspot--examine .hotspot__ring, #hotspot-layer .hotspot--talk .hotspot__ring').forEach((el) => {
+        const b = el.getBoundingClientRect();
+        const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+        const r = Math.min(b.width / 2, 28), ry = Math.min(b.height / 2, 28); // big painted boxes: their centre matters
+        targets.push({ cx, cy, r, ry });
+    });
+    document.querySelectorAll('#hotspot-layer .hotspot--door .hotspot__ring').forEach((el) => {
+        const b = el.getBoundingClientRect(); // a door's label sits beside it, so keep that room too
+        targets.push({ cx: b.left + b.width / 2 - 40, cy: b.top + b.height / 2, r: 70, ry: 20 });
+    });
+    document.querySelectorAll('#hotspot-layer .figure').forEach((el) => {
+        const b = el.getBoundingClientRect(); // the face: the top of the figure
+        targets.push({ cx: b.left + b.width / 2, cy: b.top + b.height * 0.2, r: Math.max(18, b.width * 0.25), ry: Math.max(18, b.height * 0.15) });
+    });
+    if (!targets.length) return;
+    const hit = (box, cx, cy, r, ry) => box && cx + r > box.left && cx - r < box.right && cy + ry > box.top && cy - ry < box.bottom;
+    const base = pan.x;
+    let best = null;
+    for (let cand = Math.round(pan.hi); cand >= Math.round(pan.lo); cand -= 6) {
+        const d = cand - base;
+        let clear = 0;
+        targets.forEach((t) => {
+            const cx = t.cx + d;
+            if (cx - t.r >= 0 && cx + t.r <= vw && !hit(pr, cx, t.cy, t.r, t.ry) && !hit(nr, cx, t.cy, t.r, t.ry)) clear += 1;
+        });
+        const dist = Math.abs(cand - base);
+        if (!best || clear > best.clear || (clear === best.clear && dist < best.dist)) best = { cand, clear, dist };
+    }
+    if (best && Math.abs(best.cand - base) > 1) pan.setX(best.cand);
+    flipLabels();
+}
+
 export function syncLandscapeChoices(roomId, actions, onAction) {
     lastSync = [roomId, actions, onAction];
     roomNow = roomId;
@@ -199,6 +294,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
             const cfg = roomConfig(roomId);
             pan.setAnchorY(framing || (cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y));
             pan.setStartBias(cfg && typeof cfg.startBias === 'number' ? cfg.startBias : 0.41);
+            userPanned = false;
             needReset = true; // done once the room buttons are in place (their width limits the pan)
             lastRoomId = key;
         }
@@ -233,7 +329,7 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
         navEl.appendChild(mapBtn);
     }
     navEl.hidden = navEl.children.length === 0;
-    if (needReset && pan) pan.reset();
+    if (needReset && pan) { pan.reset(); autoFrame(); }
     else if (pan) pan.layout({ keepPosition: true });
 }
 

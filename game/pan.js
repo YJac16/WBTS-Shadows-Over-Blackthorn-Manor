@@ -57,6 +57,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         viewport.dataset.panMin = String(Math.round(minX));
         viewport.dataset.panLo = String(Math.round(lo));
         viewport.dataset.panHi = String(Math.round(hi));
+        emit('move');
     }
 
     function stopGlide() {
@@ -266,6 +267,8 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         setLimits,
         setStartBias,
         panBy,
+        /** Jump the view to an offset (clamped to the allowed range). */
+        setX(v) { x = clamp(v); apply(); },
         get x() { return x; },
         get min() { return minX; },
         get lo() { return lo; },

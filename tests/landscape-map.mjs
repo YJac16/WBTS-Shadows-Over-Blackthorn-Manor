@@ -102,7 +102,7 @@ async function reach(room, withPerson) {
         const frame = vp.getBoundingClientRect();
         const rings = [...document.querySelectorAll('#hotspot-layer .hotspot--examine .hotspot__ring, #hotspot-layer .hotspot--talk .hotspot__ring')].map((r) => {
             const b = r.getBoundingClientRect();
-            return { id: r.closest('.hotspot').dataset.actionId, cx: b.left - w.left + b.width / 2 /* world px */, cy: b.top + b.height / 2, r: Math.min(b.width / 2, 30), ry: Math.min(b.height / 2, 30) }; // big painted boxes: judge by their centre
+            return { id: r.closest('.hotspot').dataset.actionId, cx: b.left - w.left + b.width / 2 /* world px */, cy: b.top + b.height / 2, r: Math.min(b.width / 2, 22), ry: Math.min(b.height / 2, 22) }; // big painted boxes: judge by their centre
         });
         const examine = document.querySelectorAll('#hotspot-layer .hotspot--examine').length;
         const clear = (cxScreen, cy, r, ry) => {

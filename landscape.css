@@ -1016,3 +1016,25 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
     bottom: calc(100% + 6px);
     transform: translateX(-50%);
 }
+
+/* A dark floor under people in the older close-up pictures, which have no floor of their own */
+.floor-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(to bottom, rgba(8, 6, 4, 0) 0%, rgba(8, 6, 4, 0.72) 22%, rgba(8, 6, 4, 0.94) 100%);
+}
+.figure::before { /* contact shadow so feet sit on the floor */
+    content: '';
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: -1.2%;
+    height: 4%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 70%);
+    pointer-events: none;
+}

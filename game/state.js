@@ -18,7 +18,7 @@
 import { getRandomScenario } from './scenarios.js';
 import { randomizeWeaponLocations } from './weapons.js';
 import { randomizeCharacterLocations } from './scenes.js';
-import { getSuspectBoard, failedConfronts } from './deduction.js';
+import { getSuspectBoard, failedConfronts, hintCounts } from './deduction.js';
 import { validateScenarioInitialization, validateReplayIntegrity, logDebugInfo, validateAccusationPrerequisites, isWeaponValidForScenario } from './validation.js';
 
 export const gameState = {
@@ -72,6 +72,7 @@ export const gameState = {
     
     gameOver: false,
     ending: null,
+    endingCause: null, // 'suspicion' when the killer noticed you before time ran out
     
     // Legacy support
     solution: null,
@@ -108,6 +109,7 @@ function applyLegacyAccessors() {
  */
 export function resetGameState() {
     failedConfronts.clear();
+    hintCounts.clear();
     gameState.activeScenario = getRandomScenario();
     gameState.weaponLocations = randomizeWeaponLocations(gameState.activeScenario?.id || null);
     gameState.characterLocations = randomizeCharacterLocations();
@@ -141,6 +143,7 @@ export function resetGameState() {
     gameState.accusation = { suspect: null, weapon: null };
     gameState.gameOver = false;
     gameState.ending = null;
+    gameState.endingCause = null;
     
     applyLegacyAccessors();
     
@@ -175,6 +178,7 @@ export function applyLoadedState(data) {
     gameState.accusation = data.accusation || { suspect: null, weapon: null };
     gameState.gameOver = !!data.gameOver;
     gameState.ending = data.ending;
+    gameState.endingCause = data.endingCause || null;
     applyLegacyAccessors();
 }
 
@@ -228,6 +232,7 @@ export function increaseSuspicion(amount = 10, reason = 'unknown') {
         gameState.gameOver = true;
         gameState.phase = 'ending';
         gameState.ending = 'timeout';
+        gameState.endingCause = 'suspicion';
     }
 }
 

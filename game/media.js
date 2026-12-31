@@ -314,7 +314,7 @@ export const ROOM_ART = {
     corridor: null,
     eleanorRoom: null,
     marcusRoom: null,
-    garden: null,
+    garden: { webp: '/rooms/garden.webp', jpg: '/rooms/garden.jpg' },
     gardenShed: { webp: '/rooms/gardenShed.webp', jpg: '/rooms/gardenShed.jpg' },
     medicalRoom: null
 };

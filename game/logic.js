@@ -15,7 +15,7 @@ import { getClueById } from './clues.js';
 import { getBestDialogue, updateProfileFromDialogue } from './dialogue.js';
 import { isWeaponInObject, getWeapon, migrateWeaponPlacements, isWeaponSlotAllowed, ALL_WEAPONS } from './weapons.js';
 import { isWeaponValidForScenario } from './validation.js';
-import { getObjectEvidence, getTalkEvidence, confront, failedConfronts } from './deduction.js';
+import { getObjectEvidence, getTalkEvidence, confront, failedConfronts, confrontHint } from './deduction.js';
 
 /**
  * Navigate to a new location
@@ -253,7 +253,7 @@ export function confrontSuspect(suspectId, clueId) {
         if (!failedConfronts.has(key)) {
             failedConfronts.add(key);
             result.outcome = 'hint';
-            result.reply += ' (That does not seem to contradict anything they have said. Try evidence that clashes with their story; pushing the same point again will raise suspicion.)';
+            result.reply = confrontHint(suspectId, clueId) + ' (No harm done this time, but pressing the same point again will raise suspicion.)';
         } else {
             increaseSuspicion(2, 'confront_miss');
         }

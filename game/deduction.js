@@ -19,6 +19,9 @@ import { gameState } from './state.js';
 /** Confrontation misses already warned about (suspect|clue). The first miss is a free hint. */
 export const failedConfronts = new Set();
 
+/** How many hints each suspect has given, so their wording varies. Reset with a new game. */
+export const hintCounts = new Map();
+
 export const NEEDED_MOTIVE = 2;
 export const NEEDED_OPPORTUNITY = 2;
 
@@ -395,14 +398,26 @@ const STORY_CLAIMS = {
     }
 };
 
+const AUTOPSY_IDS = ['body_examination', 'autopsy'];
+export const isAutopsyClue = (id) => AUTOPSY_IDS.includes(id);
+
+const AUTOPSY_REPLIES = {
+    eleanor: '"I will not argue with the doctor\'s findings," Eleanor says stiffly. "I only wish I knew more than you do."',
+    victor: '"Clinical," Victor mutters, scanning the report. "It tells you how he died. It does not tell you who."',
+    thomas: 'Thomas reads it slowly, lips moving. "So that is what it was," he says. "I was told otherwise."',
+    doctor: '"That is my own report," Dr. Whitlock says. "Every word of it stands. I stand by it."',
+    lydia: 'Lydia looks away from the page. "I cannot read that. Please, I will take your word for what it says."'
+};
+
 function validEvidence(suspectId, clueId, scenarioObj) {
     const claim = STORY_CLAIMS[scenarioObj.id] && STORY_CLAIMS[scenarioObj.id][suspectId];
+    if (claim && isAutopsyClue(clueId) && claim.clue === 'body_examination') clueId = 'body_examination';
     if (claim && claim.clue === clueId) {
         if (discovered(claim.id)) return { reply: 'He has already given up that story.', newClues: [] };
         return { reply: claim.reply, newClues: [{ id: claim.id, title: claim.title, text: claim.text }] };
     }
-    if (clueId === 'body_examination') {
-        return { reply: '"No accident, then," they say after a pause. "I will not argue with a physician\'s report."', newClues: [] };
+    if (isAutopsyClue(clueId)) {
+        return { reply: AUTOPSY_REPLIES[suspectId] || '"I will not argue with a physician\'s report," they say.', newClues: [] };
     }
     if (/^weapon_/.test(clueId)) {
         return { reply: 'They study the weapon and give nothing away. "Plenty of things in this house could do that," they say.', newClues: [] };
@@ -486,4 +501,63 @@ export function migrateLegacyEvidence(known, culprit) {
 /** Clues a player can present: everything in the journal except weapon finds and the autopsy. */
 export function getConfrontableClues() {
     return gameState.journalEntries.filter((e) => !/^legacy_/.test(e.id));
+}
+
+
+// ---------------------------------------------------------------------------
+// Hints after a confrontation that did not land
+// ---------------------------------------------------------------------------
+
+const KIND_PHRASES = {
+    paper: ['a document or a paper trail', 'something written down, with a name or a date on it', 'a letter, a ledger or a signed page'],
+    statement: ['what someone else saw or heard that night', 'a witness who can put them somewhere', 'another person\'s account of the evening'],
+    physical: ['something physical found in the house', 'an object that was out of place', 'a trace left behind at the scene'],
+    story: ['something that clashes with what they have already told you', 'a detail that does not fit their own account', 'a point where their story and the evidence part ways']
+};
+
+function clueKind(clueId) {
+    const entry = (gameState.journalEntries || []).find((e) => e.id === clueId);
+    const t = `${clueId} ${entry ? entry.title + ' ' + entry.text : ''}`.toLowerCase();
+    if (/statement|saw |heard /.test(t)) return 'statement';
+    if (/will|document|letter|ledger|memo|accounts|paper|record|contract|embezzl|invoice/.test(t)) return 'paper';
+    if (/trace|print|cigar|cup|tray|vial|knife|blade|poker|scalpel|bag|boot|stain|residue/.test(t)) return 'physical';
+    return 'story';
+}
+
+const HINT_STYLES = {
+    eleanor: [(k) => `Eleanor lifts an eyebrow. "That tells me nothing. If you mean to press me, bring ${k}."`, (k) => `"You will have to do better than that," Eleanor says coolly. "${k[0].toUpperCase() + k.slice(1)}, perhaps."`, (k) => `Eleanor folds her hands. "Come back with ${k}, and we may talk."`],
+    victor: [(k) => `Victor snorts. "Is that all? I deal in proof. Bring me ${k}."`, (k) => `"Irrelevant," Victor says. "${k[0].toUpperCase() + k.slice(1)}, now that would interest me."`, (k) => `Victor checks his watch. "Find ${k} or stop wasting my evening."`],
+    thomas: [(k) => `Thomas scratches his neck. "I don't follow, sir. Maybe ${k}? Then I'd know what you're after."`, (k) => `"That's not mine to answer," Thomas mumbles. "Something like ${k}, maybe."`, (k) => `Thomas shifts his feet. "I can't say to that. ${k[0].toUpperCase() + k.slice(1)}, maybe, and I'd have to think."`],
+    doctor: [(k) => `Dr. Whitlock shakes his head. "Hardly conclusive. I would want ${k}."`, (k) => `"A physician needs evidence, not insinuation," the doctor says. "${k[0].toUpperCase() + k.slice(1)}."`, (k) => `The doctor tilts his head. "Show me ${k}, and I will take it seriously."`],
+    lydia: [(k) => `Lydia twists her apron. "I don't understand what that has to do with me. Is there ${k}?"`, (k) => `"I... that doesn't mean anything to me," Lydia says. "Maybe ${k}?"`, (k) => `Lydia shakes her head. "I can't answer that. Not unless you have ${k}."`]
+};
+
+/**
+ * A hint, after a confrontation that did not land, about the kind of evidence worth presenting.
+ * It reads the same for everyone: it points at an unresolved lead for that person, or says to look
+ * elsewhere, and never says whether they are the culprit.
+ */
+export function confrontHint(suspectId, presentedId) {
+    const s = scenario();
+    let needed = null;
+    if (s) {
+        if (suspectId === s.culprit) {
+            const open = culpritPieces().filter((p) => p.via.confront && !discovered(p.id));
+            if (open.length) needed = open[0].via.confront;
+        } else {
+            const entry = HERRINGS[suspectId];
+            const open = entry && [entry.motive, entry.opportunity].filter((h) => !discovered(clearClueId(h)));
+            if (open && open.length) needed = open[0].id;
+        }
+    }
+    const n = hintCounts.get(suspectId) || 0;
+    hintCounts.set(suspectId, n + 1);
+    const styles = HINT_STYLES[suspectId] || HINT_STYLES.lydia;
+    if (!needed) {
+        return `${(['They', 'They', 'They'])[n % 3]} have nothing more to say on that. Press someone else, or look for new evidence before you come back.`;
+    }
+    const kind = clueKind(needed);
+    const phrases = KIND_PHRASES[kind];
+    const phrase = phrases[n % phrases.length];
+    return styles[n % styles.length](phrase);
 }

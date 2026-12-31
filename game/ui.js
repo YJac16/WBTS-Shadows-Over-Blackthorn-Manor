@@ -1260,7 +1260,20 @@ function bindEndingMoreCue(narrative) {
  * @param {string} endingId - ID of the ending
  */
 export function renderEnding(endingId) {
-    const ending = getEnding(endingId);
+    let ending = getEnding(endingId);
+    if (endingId === 'timeout' && gameState.endingCause === 'suspicion') {
+        // same ending slot (and comic) as running out of time, but the message says what happened
+        ending = {
+            title: 'Too Many Questions',
+            text: `You have pried into every corner of Blackthorn Manor, and someone has noticed. A step sounds behind you in the dark hallway, too soft to be the storm.
+
+You turn too late. The killer will not let you carry the truth out of this house.
+
+The storm rages on, and Blackthorn Manor keeps its secrets.
+
+**GAME OVER: Noticed**`
+        };
+    }
     if (!ending) {
         return;
     }
