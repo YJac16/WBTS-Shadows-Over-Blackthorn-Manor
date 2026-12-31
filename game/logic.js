@@ -37,6 +37,32 @@ export function navigateToLocation(locationId) {
     return true;
 }
 
+/** Quick travel from the manor map: any room you have already visited, for a flat cost. */
+export const QUICK_TRAVEL_COST = 1;
+
+/**
+ * Rooms the map lets you jump to right now (visited, and not the room you are in).
+ * @returns {string[]}
+ */
+export function getQuickTravelTargets() {
+    if (gameState.gameOver) return [];
+    return Array.from(gameState.visitedRooms).filter((id) => rooms[id] && id !== gameState.currentLocation);
+}
+
+/**
+ * Move to any visited room for a flat QUICK_TRAVEL_COST, however far away it is.
+ * Unvisited rooms must still be reached on foot.
+ * @param {string} locationId
+ * @returns {boolean} true when the move happened
+ */
+export function quickTravel(locationId) {
+    if (!rooms[locationId] || gameState.gameOver) return false;
+    if (!gameState.visitedRooms.has(locationId) || locationId === gameState.currentLocation) return false;
+    if (!consumeTime(QUICK_TRAVEL_COST, 'navigate')) return false;
+    gameState.currentLocation = locationId;
+    return true;
+}
+
 /**
  * Examine an object
  * @param {string} objectId - ID of the object to examine

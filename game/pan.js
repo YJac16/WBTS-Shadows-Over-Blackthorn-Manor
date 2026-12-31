@@ -30,6 +30,9 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     let enabled = false;
     let x = 0;
     let minX = 0;
+    let lo = 0;          // tightest allowed offsets (the world edges, or less when limits apply)
+    let hi = 0;
+    let limitFn = null;
     let worldW = 0;
     let worldH = 0;
 
@@ -45,12 +48,14 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
     let glideRaf = 0;
 
     const emit = (type, detail = {}) => { if (onEvent) onEvent(type, { x, ...detail }); };
-    const clamp = (value) => Math.min(0, Math.max(minX, value));
+    const clamp = (value) => Math.min(hi, Math.max(lo, value));
 
     function apply() {
         world.style.transform = `translate3d(${Math.round(x * 100) / 100}px, 0, 0)`;
         viewport.dataset.panX = String(Math.round(x));
         viewport.dataset.panMin = String(Math.round(minX));
+        viewport.dataset.panLo = String(Math.round(lo));
+        viewport.dataset.panHi = String(Math.round(hi));
     }
 
     function stopGlide() {
@@ -75,7 +80,18 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         world.style.height = `${worldH}px`;
         const ay = typeof anchorY === 'function' ? anchorY(worldH, vh) : anchorY;
         world.style.top = `${-Math.round((worldH - vh) * Math.min(1, Math.max(0, ay)))}px`;
-        x = keepPosition && minX !== 0 ? clamp(ratio * minX) : minX / 2;
+        lo = minX;
+        hi = 0;
+        if (limitFn) {
+            // e.g. keep the people in the room clear of the story panel and the room buttons
+            const lim = limitFn({ vw, vh, worldW, worldH });
+            if (lim) {
+                const nlo = Math.max(minX, lim.min ?? minX);
+                const nhi = Math.min(0, lim.max ?? 0);
+                if (nlo <= nhi) { lo = nlo; hi = nhi; }
+            }
+        }
+        x = keepPosition && minX !== 0 ? clamp(ratio * minX) : (lo + hi) / 2;
         apply();
     }
 
@@ -90,6 +106,12 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         // a number (0 top .. 1 bottom) or a function (worldH, viewportH) => number
         if (typeof next === 'function') anchorY = next;
         else if (typeof next === 'number') anchorY = Math.min(1, Math.max(0, next));
+    }
+
+    /** fn({vw, vh, worldW, worldH}) => {min, max} offsets (px) or null for no extra limit. */
+    function setLimits(fn) {
+        limitFn = typeof fn === 'function' ? fn : null;
+        layout({ keepPosition: true });
     }
 
     function reset() {
@@ -111,7 +133,7 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
             x = clamp(x + velocity * dt);
             velocity *= Math.exp(-dt / FRICTION_TAU_MS);
             apply();
-            const hitEdge = x === minX || x === 0;
+            const hitEdge = x === lo || x === hi;
             if (Math.abs(velocity) < MIN_VELOCITY || (hitEdge && x === before)) {
                 glideRaf = 0;
                 emit('glide-end');
@@ -236,9 +258,12 @@ export function createPan({ viewport, world, zoom = 1.6, aspect = 4 / 3, anchorY
         reset,
         setAnchorY,
         setAspect,
+        setLimits,
         panBy,
         get x() { return x; },
         get min() { return minX; },
+        get lo() { return lo; },
+        get hi() { return hi; },
         get dragging() { return dragging; },
         destroy() {
             stopGlide();

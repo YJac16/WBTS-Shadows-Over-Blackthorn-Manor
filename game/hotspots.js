@@ -18,14 +18,44 @@
  */
 import { getImagePath, assetUrl } from './media.js';
 
+/**
+ * Standing spots for examine hotspots in every room. They sit in two clusters either side of the
+ * place a character stands (x 60), inside the part of the picture the swipe pan can always bring
+ * clear of the story panel and the room buttons, and low enough to be inside the default framing.
+ * Placeholder positions for the greybox; the art step re-places them on the real objects.
+ */
+const OBJECT_SLOTS = [
+    { x: 43, y: 70 },
+    { x: 49, y: 83 },
+    { x: 72, y: 71 },
+    { x: 76, y: 84 }
+];
+
+function spotsFor(actionIds) {
+    return actionIds.map((actionId, i) => ({ actionId, ...OBJECT_SLOTS[i] }));
+}
+
+const ROOM_FRAME_Y = 0.96;
+
 export const ROOM_HOTSPOTS = {
     grandHall: {
-        anchorY: 0.62,
+        anchorY: 0.72,
         objects: [
-            { actionId: 'examine_portrait', x: 26, y: 52 }
+            { actionId: 'examine_portrait', x: 44, y: 62 },
+            { actionId: 'examine_clock', x: 50, y: 74 },
+            { actionId: 'examine_coat_stand', x: 74, y: 66 }
         ],
         talkSlots: []
-    }
+    },
+    study: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_body', 'examine_desk', 'examine_books', 'examine_fireplace']), talkSlots: [] },
+    kitchen: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_kettle', 'examine_cabinet', 'examine_pantry']), talkSlots: [] },
+    servants: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_chest', 'examine_window', 'examine_servants_bed']), talkSlots: [] },
+    corridor: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_gallery', 'examine_side_table', 'examine_linen']), talkSlots: [] },
+    eleanorRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_vanity', 'examine_letter', 'examine_wardrobe']), talkSlots: [] },
+    marcusRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_papers', 'examine_briefcase', 'examine_trunk']), talkSlots: [] },
+    garden: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_flower_beds', 'examine_bench', 'examine_fountain']), talkSlots: [] },
+    gardenShed: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_tools', 'examine_workbench', 'examine_potting_shelf']), talkSlots: [] },
+    medicalRoom: { anchorY: ROOM_FRAME_Y, objects: spotsFor(['examine_medical_bag', 'examine_medical_supplies', 'examine_instruments', 'examine_cot']), talkSlots: [] }
 };
 
 /**
@@ -242,6 +272,7 @@ export function renderHotspots(layer, roomId, actions, onAction) {
 
         const label = document.createElement('span');
         label.className = 'hotspot__label';
+        if (kind === 'examine' && x > 62) button.classList.add('hotspot--label-left'); // keep labels off the room buttons
         label.textContent = action.text;
         button.appendChild(label);
 
@@ -262,6 +293,15 @@ export function renderHotspots(layer, roomId, actions, onAction) {
  * bottom HUD so the whole person is on screen. Returns a (worldH, viewportH) => anchorY function,
  * or null when there is nobody to frame (the room's normal framing is used).
  */
+/** World x (percent) and height (percent) of every figure drawn for these actions. */
+export function figureSpots(roomId, actions) {
+    if (!Array.isArray(actions)) return [];
+    return actions.filter((a) => a.type === 'interrogate').map((a, i) => {
+        const slot = figureSlot(roomId, i);
+        return { id: a.target, x: slot.x, h: slot.h };
+    });
+}
+
 export function figureAnchor(roomId, actions) {
     const fig = ROOM_FIGURES[roomId] || DEFAULT_FIGURE;
     if (!Array.isArray(actions) || !actions.some((a) => a.type === 'interrogate')) return null;

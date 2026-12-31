@@ -76,14 +76,27 @@ function shuffle(arr) {
  * - The body never holds a weapon (examining it is about the wounds / autopsy).
  * - In the doctor scenario the medical bag is missing its scalpel, so the scalpel
  *   cannot also be found inside it.
- * Portrait stays an allowed slot.
  */
 export const WEAPON_PLACEMENT_EXCLUSIONS = Object.freeze([
     Object.freeze({ slot: 'body' }),
     Object.freeze({ slot: 'medical_bag', weapon: 'scalpel', scenario: 'doctor_precision' })
 ]);
 
+/**
+ * Where each weapon could believably be hidden. A poker is not tucked behind a family
+ * portrait; a scalpel is not in the flower beds. Every weapon has several believable slots.
+ */
+export const WEAPON_PLAUSIBLE_SLOTS = Object.freeze({
+    poison_vial: ['medical_supplies', 'instrument_tray', 'vanity', 'pantry', 'cabinet', 'potting_shelf'],
+    letter_opener: ['desk', 'bookshelf', 'briefcase', 'papers', 'side_table', 'travel_trunk'],
+    fireplace_poker: ['fireplace', 'tools', 'workbench', 'coat_stand'],
+    scalpel: ['medical_bag', 'medical_supplies', 'instrument_tray'],
+    kitchen_knife: ['cabinet', 'pantry', 'chest', 'workbench']
+});
+
 export function isWeaponSlotAllowed(weaponId, slot, scenarioId) {
+    const plausible = WEAPON_PLAUSIBLE_SLOTS[weaponId];
+    if (plausible && !plausible.includes(slot)) return false;
     return !WEAPON_PLACEMENT_EXCLUSIONS.some(rule =>
         rule.slot === slot &&
         (!rule.weapon || rule.weapon === weaponId) &&

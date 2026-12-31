@@ -21,7 +21,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { SCENARIOS } from '../game/scenarios.js';
-import { rooms } from '../game/scenes.js';
+import { rooms, objects } from '../game/scenes.js';
+import { gameState } from '../game/state.js';
 import { CULPRIT_PIECES } from '../game/deduction.js';
 
 const require = createRequire(process.env.PW_PATH || '/opt/node-tools/node_modules/');
@@ -146,14 +147,16 @@ async function testPan(page, input, vp) {
     await input.drag(vw * 0.7, y, vw * 0.25, y);
     const x1 = await waitSettled(page);
     assert.ok(x1 < x0 - 40, `${vp.width}: drag left should pan the view (x ${x0} -> ${x1})`);
-    const minX = Number(await page.locator('.room-stage-frame').getAttribute('data-pan-min'));
-    assert.ok(x1 >= minX && x1 <= 0, `pan must stay inside [${minX}, 0], got ${x1}`);
+    // effective range: the picture's edges, tightened when people stand in the room (see testFigureLimits)
+    const minX = Number(await page.locator('.room-stage-frame').getAttribute('data-pan-lo'));
+    const maxX = Number(await page.locator('.room-stage-frame').getAttribute('data-pan-hi'));
+    assert.ok(x1 >= minX && x1 <= maxX, `pan must stay inside [${minX}, ${maxX}], got ${x1}`);
 
     // hard clamp at both edges
     await input.drag(vw * 0.1, y, vw * 0.95, y);
     await input.drag(vw * 0.1, y, vw * 0.95, y);
     await input.drag(vw * 0.1, y, vw * 0.95, y);
-    assert.equal(await waitSettled(page), 0, 'left edge clamp');
+    assert.equal(await waitSettled(page), maxX, 'left edge clamp');
     await input.drag(vw * 0.65, y, vw * 0.05, y);
     await input.drag(vw * 0.65, y, vw * 0.05, y);
     await input.drag(vw * 0.65, y, vw * 0.05, y);
@@ -183,7 +186,7 @@ async function testPan(page, input, vp) {
     assert.ok(await page.locator('#modal-overlay').evaluate((el) => el.classList.contains('hidden')), 'no result panel after a swipe');
 
     // swipe starting over the room buttons column? That column is not part of the scene, tested via tap below.
-    log(`  pan ok (${vp.touch ? 'touch' : 'mouse'}): clamped [${minX}, 0], swipes changed nothing`);
+    log(`  pan ok (${vp.touch ? 'touch' : 'mouse'}): clamped [${minX}, ${maxX}], swipes changed nothing`);
 }
 
 // ---- 2. hotspot tap ---------------------------------------------------------
@@ -396,6 +399,15 @@ async function playthrough(page, input, vp) {
     await goTo('study');
     await process('examine_body', 'examine');
 
+    // A player who reads the clues goes for the evidence that matters: the culprit's clue objects
+    // and the people whose statements count (plus the culprit).
+    gameState.activeScenario = scenario;
+    const pieceClues = new Set(CULPRIT_PIECES[scenario.id].map((p) => p.via.clue).filter(Boolean));
+    const useful = new Set(Object.entries(objects)
+        .filter(([, o]) => pieceClues.has((o.getClueId && o.getClueId()) || o.clueId))
+        .map(([id]) => id));
+    const usefulTalk = new Set([scenario.culprit, ...CULPRIT_PIECES[scenario.id].map((p) => p.via.talk).filter(Boolean)]);
+
     const accuseBtn = page.locator('#choices-container [data-action-id="accuse"]');
     const evidenceReady = (sv) => {
         // evidence is worked out: two motive and two opportunity pieces in the journal
@@ -412,15 +424,15 @@ async function playthrough(page, input, vp) {
         const talkLeft = (sid, rid) => save.characterLocations[sid] === rid && !save.interrogatedSuspects.includes(sid);
         const todo = [];
         if (talkLeft(scenario.culprit, here)) todo.push([`talk_${scenario.culprit}`, 'interrogate']);
-        rooms[here].actions.forEach((a) => { if (a.object && !save.examinedObjects.includes(a.object)) todo.push([a.id, 'examine']); });
-        Object.keys(save.characterLocations).forEach((sid) => { if (talkLeft(sid, here)) todo.push([`talk_${sid}`, 'interrogate']); });
+        rooms[here].actions.forEach((a) => { if (a.object && useful.has(a.object) && !save.examinedObjects.includes(a.object)) todo.push([a.id, 'examine']); });
+        Object.keys(save.characterLocations).forEach((sid) => { if (usefulTalk.has(sid) && talkLeft(sid, here)) todo.push([`talk_${sid}`, 'interrogate']); });
         if (todo.length) {
             await process(todo[0][0], todo[0][1]);
         } else {
             let best = null;
             const wantRooms = Object.keys(rooms).filter((rid) => {
-                const itemsLeft = rooms[rid].actions.some((a) => a.object && !save.examinedObjects.includes(a.object));
-                const talkHere = Object.keys(save.characterLocations).some((sid) => talkLeft(sid, rid));
+                const itemsLeft = rooms[rid].actions.some((a) => a.object && useful.has(a.object) && !save.examinedObjects.includes(a.object));
+                const talkHere = Object.keys(save.characterLocations).some((sid) => usefulTalk.has(sid) && talkLeft(sid, rid));
                 return itemsLeft || talkHere;
             });
             // the culprit's room first, then the nearest room with anything left

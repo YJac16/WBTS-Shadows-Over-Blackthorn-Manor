@@ -33,7 +33,7 @@ const locs = (map) => { const o = {}; W.forEach((w, i) => o[w] = map[i]); return
 function load(data) { store.set(KEY, JSON.stringify(data)); const ok = save.loadGame(); return { ok, stored: JSON.parse(store.get(KEY)) }; }
 for (const sid of Object.keys(scenarios.SCENARIOS)) {
   check(`${sid}: unfound weapon on body moves to free unexamined slot`, () => {
-    const { ok, stored } = load(baseSave(sid, locs(['body', 'desk', 'kettle', 'chest', 'tools'])));
+    const { ok, stored } = load(baseSave(sid, locs(['body', 'desk', 'tools', 'medical_supplies', 'cabinet'])));
     assert.ok(ok);
     assert.notEqual(stored.weaponLocations.poison_vial, 'body');
     assert.ok(!stored.examinedObjects.includes(stored.weaponLocations.poison_vial));
@@ -45,45 +45,46 @@ for (const sid of Object.keys(scenarios.SCENARIOS)) {
     assert.deepEqual(JSON.parse(store.get(KEY)).weaponLocations, stored.weaponLocations);
   });
   check(`${sid}: weapon already found on body stays found on body`, () => {
-    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'kettle', 'chest', 'tools']), { foundWeapons: ['poison_vial'], examinedObjects: ['body'] }));
+    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'tools', 'medical_supplies', 'cabinet']), { foundWeapons: ['poison_vial'], examinedObjects: ['body'] }));
     assert.equal(stored.weaponLocations.poison_vial, 'body');
     assert.deepEqual(stored.foundWeapons, ['poison_vial']);
   });
   check(`${sid}: first free slot occupied -> next free slot`, () => {
-    const first = slots.find(s => s !== 'body');
-    const { stored } = load(baseSave(sid, locs(['body', first, 'kettle', 'chest', 'tools'])));
+    const first = 'desk';
+    const { stored } = load(baseSave(sid, locs(['body', first, 'tools', 'medical_supplies', 'cabinet'])));
     assert.notEqual(stored.weaponLocations.poison_vial, first);
     assert.notEqual(stored.weaponLocations.poison_vial, 'body');
     assert.equal(new Set(Object.values(stored.weaponLocations)).size, 5);
   });
   check(`${sid}: some slots examined -> destination is unexamined`, () => {
-    const examined = slots.filter(s => !['body', 'desk', 'kettle', 'chest', 'tools'].includes(s)).slice(0, 5);
-    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'kettle', 'chest', 'tools']), { examinedObjects: examined }));
+    const examined = slots.filter(s => !['body', 'desk', 'tools', 'medical_supplies', 'cabinet'].includes(s)).slice(0, 5);
+    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'tools', 'medical_supplies', 'cabinet']), { examinedObjects: examined }));
     assert.ok(!examined.includes(stored.weaponLocations.poison_vial));
   });
   check(`${sid}: all remaining slots examined -> fallback frees one examined slot`, () => {
-    const examined = slots.filter(s => !['body', 'desk', 'kettle', 'chest', 'tools'].includes(s));
-    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'kettle', 'chest', 'tools']), { examinedObjects: ['body', ...examined] }));
+    const examined = slots.filter(s => !['body', 'desk', 'tools', 'medical_supplies', 'cabinet'].includes(s));
+    const { stored } = load(baseSave(sid, locs(['body', 'desk', 'tools', 'medical_supplies', 'cabinet']), { examinedObjects: ['body', ...examined] }));
     const dest = stored.weaponLocations.poison_vial;
     assert.notEqual(dest, 'body');
     assert.ok(!stored.examinedObjects.includes(dest), 'destination removed from examinedObjects');
     assert.equal(new Set(Object.values(stored.weaponLocations)).size, 5);
   });
-  check(`${sid}: portrait weapon stays put`, () => {
-    const { stored } = load(baseSave(sid, locs(['portrait', 'desk', 'kettle', 'chest', 'tools'])));
-    assert.equal(stored.weaponLocations.poison_vial, 'portrait');
+  check(`${sid}: weapon behind the portrait moves to a plausible slot`, () => {
+    const { stored } = load(baseSave(sid, locs(['portrait', 'desk', 'tools', 'medical_supplies', 'cabinet'])));
+    assert.notEqual(stored.weaponLocations.poison_vial, 'portrait');
+    assert.ok(weapons.WEAPON_PLAUSIBLE_SLOTS.poison_vial.includes(stored.weaponLocations.poison_vial));
   });
 }
 check('doctor: unfound scalpel in medical bag migrates', () => {
-  const { stored } = load(baseSave('doctor_precision', locs(['desk', 'kettle', 'chest', 'medical_bag', 'tools'])));
+  const { stored } = load(baseSave('doctor_precision', locs(['vanity', 'desk', 'tools', 'medical_bag', 'cabinet'])));
   assert.notEqual(stored.weaponLocations.scalpel, 'medical_bag');
 });
 check('non-doctor: scalpel in medical bag stays', () => {
-  const { stored } = load(baseSave('maid_knife', locs(['desk', 'kettle', 'chest', 'medical_bag', 'tools'])));
+  const { stored } = load(baseSave('maid_knife', locs(['vanity', 'desk', 'tools', 'medical_bag', 'cabinet'])));
   assert.equal(stored.weaponLocations.scalpel, 'medical_bag');
 });
 check('doctor: found scalpel in medical bag stays found', () => {
-  const { stored } = load(baseSave('doctor_precision', locs(['desk', 'kettle', 'chest', 'medical_bag', 'tools']), { foundWeapons: ['scalpel'] }));
+  const { stored } = load(baseSave('doctor_precision', locs(['vanity', 'desk', 'tools', 'medical_bag', 'cabinet']), { foundWeapons: ['scalpel'] }));
   assert.equal(stored.weaponLocations.scalpel, 'medical_bag');
   assert.deepEqual(stored.foundWeapons, ['scalpel']);
 });
@@ -100,7 +101,7 @@ check('corrupt: no free allowed slot -> weapon recovered as found', () => {
   assert.notEqual(m.weaponLocations.poison_vial, 'body');
 });
 check('determinism: same input -> same output', () => {
-  const input = { weaponLocations: locs(['body', 'desk', 'kettle', 'chest', 'tools']), foundWeapons: [], examinedObjects: [] };
+  const input = { weaponLocations: locs(['body', 'desk', 'tools', 'medical_supplies', 'cabinet']), foundWeapons: [], examinedObjects: [] };
   assert.deepEqual(weapons.migrateWeaponPlacements(input, 'wife_poison'), weapons.migrateWeaponPlacements(input, 'wife_poison'));
 });
 for (const [n, r] of results) console.log(r.padEnd(6), n);

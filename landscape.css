@@ -970,3 +970,30 @@ body.ls.accusation-active:not(.ending-active) .mobile-bottom-bar {
 }
 
 
+
+/* Map button under the room buttons */
+.room-nav .room-nav__map {
+    width: 100%;
+    min-height: 34px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    color: #e9d9b4;
+    background: transparent;
+    border: 1px dashed var(--ls-gold-soft);
+    border-radius: 2px;
+    cursor: pointer;
+    margin: 0;
+}
+.room-nav .room-nav__map:hover,
+.room-nav .room-nav__map:focus-visible {
+    background: rgba(40, 32, 16, 0.92);
+    border-color: var(--ls-gold);
+}
+
+.hotspot--label-left .hotspot__label {
+    left: auto;
+    right: calc(var(--ring-w) + 8px);
+}

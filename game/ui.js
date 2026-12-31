@@ -9,6 +9,8 @@ import { gameState, isWeaponConsistentWithAutopsy } from './state.js';
 import { getEnding, suspects } from './scenes.js';
 import { getCluesSupporting, getCluesContradicting } from './clues.js';
 import { getConfrontableClues, getSuspectBoard } from './deduction.js';
+import { buildMapModel } from './map.js';
+import { QUICK_TRAVEL_COST } from './logic.js';
 import { getAudioEnabled, setAudioEnabled, getVolume, setVolume, getImagePath, syncMysteryMusicTempo, stopMysteryMusic, setGamePlaying } from './media.js';
 
 // UI State
@@ -39,6 +41,7 @@ function getEleanorPortraitPath() {
  * Initialize UI
  */
 export function initUI() {
+    document.addEventListener('open-map', () => showMobilePanel('map'));
     // Desktop settings and panel triggers (including bottom menu items)
     document.querySelectorAll('[data-panel]').forEach(button => {
         button.addEventListener('click', (e) => {
@@ -423,6 +426,9 @@ function showMobilePanel(panelName, suspectId = null) {
         case 'settings':
             renderSettingsPanel(panelContent);
             break;
+        case 'map':
+            renderMapPanel(panelContent);
+            break;
     }
 }
 
@@ -435,6 +441,46 @@ function hideMobilePanel() {
     if (panelOverlay) {
         panelOverlay.classList.add('hidden');
     }
+}
+
+/**
+ * Manor floor plan: tap a visited room to travel there for a flat cost.
+ */
+function renderMapPanel(container) {
+    container.innerHTML = '<h2>Manor Map</h2>';
+    const note = document.createElement('p');
+    note.className = 'map-note';
+    note.textContent = `Tap a room you have already visited to go straight there (${QUICK_TRAVEL_COST} time, however far).`;
+    container.appendChild(note);
+
+    const grid = document.createElement('div');
+    grid.className = 'manor-map';
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Manor floor plan');
+    buildMapModel(gameState).forEach((room) => {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `map-room map-room--${room.status}`;
+        cell.dataset.roomId = room.id;
+        cell.style.gridColumn = `${room.col} / span ${room.colSpan}`;
+        cell.style.gridRow = String(room.row);
+        const name = room.status === 'unknown' ? 'Unexplored' : room.name;
+        const tally = room.status === 'unknown' ? '' : `<span class="map-room__tally">${room.tally.done}/${room.tally.total} searched</span>`;
+        const tag = room.status === 'here' ? '<span class="map-room__tag">You are here</span>' : '';
+        cell.innerHTML = `<span class="map-room__name">${escapeHtml(name)}</span>${tag}${tally}`;
+        if (room.status !== 'visited') {
+            cell.disabled = true;
+            cell.setAttribute('aria-disabled', 'true');
+        } else {
+            cell.setAttribute('aria-label', `Travel to ${room.name} (${QUICK_TRAVEL_COST} time)`);
+            cell.addEventListener('click', () => {
+                hideMobilePanel();
+                document.dispatchEvent(new CustomEvent('map-travel', { detail: { roomId: room.id } }));
+            });
+        }
+        grid.appendChild(cell);
+    });
+    container.appendChild(grid);
 }
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import { gameState } from './game/state.js';
-import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, confrontSuspect, getAccusationData, processAccusation } from './game/logic.js';
+import { getCurrentScene, getAvailableActions, navigateToLocation, examineObject, interrogateSuspect, confrontSuspect, quickTravel, getAccusationData, processAccusation } from './game/logic.js';
 import {
     initUI,
     updateStats,
@@ -155,6 +155,16 @@ function showLoadingState() {
         choicesContainer.innerHTML = '<p style="color: var(--text-muted);">Loading...</p>';
     }
 }
+
+document.addEventListener('map-travel', (e) => {
+    const roomId = e.detail && e.detail.roomId;
+    if (gameState.gameOver || isComicOpen() || comicSequenceActive || isResultPanelOpen()) return;
+    playSFX('sfx_door');
+    if (quickTravel(roomId)) {
+        saveGame();
+        updateUI();
+    }
+});
 
 function handleAction(action, sourceButton = null) {
     if (gameState.gameOver || isComicOpen() || comicSequenceActive) {

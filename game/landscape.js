@@ -11,9 +11,10 @@
  */
 
 import { createPan } from './pan.js';
-import { renderHotspots, roomConfig, figureAnchor, shortNavLabel } from './hotspots.js';
+import { renderHotspots, roomConfig, figureAnchor, figureSpots, shortNavLabel } from './hotspots.js';
 
 const DEFAULT_ANCHOR_Y = 0.45;
+const BUBBLE_ROOM_PX = 36;
 const ROTATE_DISMISS_KEY = 'wbts_rotate_dismissed';
 
 let pan = null;
@@ -23,6 +24,7 @@ let layerEl = null;
 let imageEl = null;
 let lastRoomId = null;
 let mq = null;
+let figuresNow = [];
 let lastSync = null; // [roomId, actions, onAction] of the last syncLandscapeChoices call
 
 export function isLandscapeLayout() {
@@ -108,6 +110,33 @@ export function initLandscape() {
         }
     });
 
+    // People in the room never go behind the story panel or the room buttons: the swipe range
+    // is cut down so each figure (and its name plate) stays inside the clear part of the screen.
+    pan.setLimits(({ vw, worldW, worldH }) => {
+        if (!isLandscapeLayout() || figuresNow.length === 0) return null;
+        const panel = document.getElementById('scene-scroll');
+        const nav = document.getElementById('room-nav');
+        const pr = panel && panel.offsetParent !== null ? panel.getBoundingClientRect() : null;
+        const nr = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
+        const pad = 10;
+        const left = (pr && pr.width ? pr.right : 0) + pad;
+        const right = (nr && nr.width ? nr.left : vw) - pad;
+        let min = -Infinity;
+        let max = Infinity;
+        figuresNow.forEach((f) => {
+            const el = layerEl && layerEl.querySelector(`.figure[data-suspect-id="${f.id}"]`);
+            const measured = el ? el.getBoundingClientRect().width / 2 : 0;
+            const half = Math.max(measured, (f.h / 100) * worldH * 0.3, 48);
+            const X = (f.x / 100) * worldW;
+            min = Math.max(min, left + half - X);
+            max = Math.min(max, right - half - BUBBLE_ROOM_PX - X); // the talk bubble sits beside the head
+        });
+        return { min, max };
+    });
+
+    // A figure's real width is only known once its art has loaded: recompute the swipe limits then
+    if (layerEl) layerEl.addEventListener('figure-ready', () => pan.layout({ keepPosition: true }));
+
     if (imageEl) {
         imageEl.addEventListener('load', () => {
             if (imageEl.naturalWidth && imageEl.naturalHeight) {
@@ -145,24 +174,26 @@ export function initLandscape() {
 export function syncLandscapeChoices(roomId, actions, onAction) {
     lastSync = [roomId, actions, onAction];
     const covered = renderHotspots(layerEl, roomId, actions, onAction);
+    let needReset = false;
 
     if (pan) {
+        figuresNow = figureSpots(roomId, actions);
         const framing = figureAnchor(roomId, actions);
         const key = `${roomId}|${framing ? 'people' : 'empty'}`;
         if (key !== lastRoomId) {
             const cfg = roomConfig(roomId);
             pan.setAnchorY(framing || (cfg && typeof cfg.anchorY === 'number' ? cfg.anchorY : DEFAULT_ANCHOR_Y));
-            pan.reset();
+            needReset = true; // done once the room buttons are in place (their width limits the pan)
             lastRoomId = key;
         }
     }
 
-    if (!choicesEl) return;
+    if (!choicesEl) { if (needReset && pan) pan.reset(); return; }
     choicesEl.querySelectorAll('.choice-button').forEach((btn) => {
         btn.classList.toggle('is-hotspot-covered', covered.has(btn.dataset.actionId));
     });
 
-    if (!isLandscapeLayout() || !navEl) return;
+    if (!isLandscapeLayout() || !navEl) { if (needReset && pan) pan.reset(); return; }
 
     navEl.innerHTML = '';
     const actionById = new Map((actions || []).map((a) => [a.id, a]));
@@ -175,12 +206,25 @@ export function syncLandscapeChoices(roomId, actions, onAction) {
         btn.classList.add('room-nav__btn');
         navEl.appendChild(btn);
     });
+    if (navEl.children.length > 0) {
+        const mapBtn = document.createElement('button');
+        mapBtn.type = 'button';
+        mapBtn.className = 'room-nav__map';
+        mapBtn.id = 'room-nav-map';
+        mapBtn.textContent = 'Map';
+        mapBtn.setAttribute('aria-label', 'Open the manor map to travel to a visited room');
+        mapBtn.addEventListener('click', () => document.dispatchEvent(new CustomEvent('open-map')));
+        navEl.appendChild(mapBtn);
+    }
     navEl.hidden = navEl.children.length === 0;
+    if (needReset && pan) pan.reset();
+    else if (pan) pan.layout({ keepPosition: true });
 }
 
 /** Hide hotspots + room column (ending / accusation screens). */
 export function clearLandscapeScene() {
     lastSync = null;
+    figuresNow = [];
     if (layerEl) layerEl.innerHTML = '';
     if (navEl) {
         navEl.innerHTML = '';
