@@ -45,6 +45,15 @@ const LEGACY_HOTSPOTS = {
 
 /** Painted-panorama layouts, from the art team's hotspot JSON (boxes on 3072x1024, converted to percent). */
 const PANORAMA_HOTSPOTS = {
+    servants: {
+        anchorY: 0.9,
+        objects: [
+            { actionId: 'go_kitchen', x: 28.61, y: 56.35, w: 6.05, h: 64.65, label: "Return to Kitchen", side: 'right' },
+            { actionId: 'examine_chest', x: 17.42, y: 76.37, w: 14.13, h: 41.80, label: "Examine the chest of drawers", side: 'right' },
+            { actionId: 'examine_window', x: 48.83, y: 30.76, w: 6.12, h: 25.20, label: "Look out the window", side: 'right' }
+        ],
+        talkSlots: []
+    },
     garden: {
         anchorY: 0.9,
         objects: [
@@ -128,7 +137,7 @@ export const ROOM_FIGURES = {
     study:       { x: 56, y: 85, h: 50, anchorY: 0.95 },
     kitchen:     { x: 50, y: 85, h: 50, anchorY: 0.95 },
     corridor:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
-    servants:    { x: 60, y: 90, h: 26, anchorY: 0.85 },
+    servants:    { x: 50, y: 85, h: 50, anchorY: 0.95 },
     medicalRoom: { x: 60, y: 90, h: 26, anchorY: 0.90 },
     garden:      { x: 50, y: 85, h: 50, anchorY: 0.95 },
     gardenShed:  { x: 58, y: 85, h: 50, anchorY: 0.95 },

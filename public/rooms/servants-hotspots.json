@@ -1,0 +1,70 @@
+{
+  "room": "servants",
+  "image": "rooms/servants.jpg",
+  "size": [
+    3072,
+    1024
+  ],
+  "source": "blackthorne-comics/source-check/game/scenes.js servants block (lines 60-67)",
+  "hotspots": [
+    {
+      "id": "go_kitchen",
+      "label": "Return to Kitchen",
+      "type": "exit",
+      "painted": "closed oak panelled door with brass handle and carved frame, left wall, just right of the chest of drawers",
+      "box": [
+        786,
+        246,
+        972,
+        908
+      ],
+      "tap": [
+        878,
+        560
+      ]
+    },
+    {
+      "id": "examine_chest",
+      "object": "chest",
+      "label": "Examine the chest of drawers",
+      "painted": "dark oak chest of drawers with brass handles, left wall, left of the kitchen door",
+      "box": [
+        318,
+        568,
+        752,
+        996
+      ],
+      "tap": [
+        530,
+        760
+      ]
+    },
+    {
+      "id": "examine_window",
+      "object": "window",
+      "label": "Look out the window",
+      "painted": "small storm window with lightning, centred on the back wall under the sloped attic ceiling",
+      "box": [
+        1406,
+        186,
+        1594,
+        444
+      ],
+      "tap": [
+        1500,
+        320
+      ]
+    }
+  ],
+  "figure_floor_zone": {
+    "box": [
+      1024,
+      512,
+      2048,
+      1024
+    ],
+    "note": "open floorboards in the centre. Kitchen door ends at about x 972; the bed starts at about x 2130, just right of the zone."
+  },
+  "notes": "No people. Bed is on the right and ends before x 2780, so nothing important sits under the right-edge room buttons (about x 2780-3072). v3 is a relight and detail pass of v2: layout unchanged, so hotspot boxes are unchanged. Upper walls and ceiling darkened and cooled, warm pools kept around the oil lamp and the candle, cool blue window wash across the sill and middle floorboards, window given muntins (2 by 3 panes) and rain streaks, plaster mottling, cracks and water staining added, wainscot edge under the window softened, chest corner and door frame edge contrast lifted.",
+  "version": "v3"
+}
