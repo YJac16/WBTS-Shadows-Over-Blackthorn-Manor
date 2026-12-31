@@ -121,3 +121,26 @@ Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2`:
 - `examine_bench` (optional new examine action): 1120,520,1330,650
 - `examine_fountain` (optional new examine action): 1465,385,1775,715
 - `go_gardenShed` (shed door, "Go to Garden Shed"): 2035,355,2330,650
+
+## Servants' Quarters
+
+Approved swipe-to-look panorama, 3072×1024, no people and no UI.
+
+- `servants.jpg` — source JPEG
+- `servants.webp` — high-quality WebP copy of the same image
+- `servants-hotspots.json` — hotspot boxes and tap points
+
+The current Servants' Quarters room view still loads `public/servants quarters.jpg` through `room_servants` in `game/media.js`. Leave that older file in place. Point the landscape Servants' Quarters view at `rooms/servants.jpg` or `rooms/servants.webp` when wiring the new art.
+
+Shared layout notes for this 3072×1024 panorama:
+
+- Figure floor zone: x 1024–2048, y 512–1024
+- Keep x 2780–3072 free for the landscape room buttons
+
+### Servants' Quarters hotspots
+
+Pixel boxes on the 3072×1024 image, origin top-left, as `x1,y1,x2,y2` and tap `x,y`:
+
+- `go_kitchen` ("Return to Kitchen"): 786,246,972,908 tap 878,560
+- `examine_chest` ("Examine the chest of drawers"): 318,568,752,996 tap 530,760
+- `examine_window` ("Look out the window"): 1406,186,1594,444 tap 1500,320
